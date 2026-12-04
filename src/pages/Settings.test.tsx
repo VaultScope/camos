@@ -44,6 +44,8 @@ describe('Settings', () => {
       { key: 'stripe_live_secret_key', value: { configured: true }, updated_at: '2026-01-01T00:00:00Z' },
       { key: 'stripe_webhook_secret', value: '', updated_at: '2026-01-01T00:00:00Z' },
       { key: 'stripe_sandbox_secret_key', value: '***', updated_at: '2026-01-01T00:00:00Z' },
+      { key: 'pelican_app_api_key', value: { configured: true }, updated_at: '2026-01-01T00:00:00Z' },
+      { key: 'cloudflare_api_token', value: { configured: true }, updated_at: '2026-01-01T00:00:00Z' },
     ]);
 
     const Settings = (await import('./Settings')).default;
@@ -52,6 +54,10 @@ describe('Settings', () => {
     await waitFor(() => {
       expect(screen.getByDisplayValue('VaultScope GmbH')).toBeDefined();
     });
+
+    expect(screen.getByText(/\*\.vaultscope\.dev/)).toBeDefined();
+    expect(screen.getByPlaceholderText('Auto-detected for vaultscope.dev')).toBeDefined();
+    expect(screen.getByPlaceholderText('https://ocd.vaultscope.de')).toBeDefined();
 
     const smtpInput = screen.getByPlaceholderText('Configured — enter new password to replace') as HTMLInputElement;
     expect(smtpInput.value).toBe('');
@@ -67,6 +73,8 @@ describe('Settings', () => {
     expect(firstKeys).not.toContain('stripe_live_secret_key');
     expect(firstKeys).not.toContain('stripe_webhook_secret');
     expect(firstKeys).not.toContain('stripe_sandbox_secret_key');
+    expect(firstKeys).not.toContain('pelican_app_api_key');
+    expect(firstKeys).not.toContain('cloudflare_api_token');
 
     // Entering a new SMTP password explicitly should send only that newly entered secret
     fireEvent.change(smtpInput, { target: { value: 'new-smtp-secret-2026' } });

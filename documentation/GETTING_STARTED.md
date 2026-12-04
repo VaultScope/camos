@@ -1,85 +1,54 @@
-# Getting Started with CAMOS
+# Getting Started with CAMOS (VaultScope Admin Panel)
 
-Quick setup guide for the VaultScope Admin Panel.
+This guide covers setting up, authenticating, and operating the **CAMOS** administrative portal.
 
-## Prerequisites
+---
 
-- Node.js 22+
-- Running VaultScope API (VAMOS)
-- Authentik with admin client configured
+## 1. Prerequisites
 
-## Installation
+- **Node.js 22+** & **npm 10+**
+- Running **VAMOS (`VaultScope-API`)** backend (`http://localhost:3000`)
+
+---
+
+## 2. Installation & Local Development
 
 ```bash
-# Clone
-git clone https://github.com/VaultScope/camos.git
-cd camos
-
-# Install dependencies
+# 1. Install dependencies
 npm install
 
-# Configure
+# 2. Configure environment
 cp .env.example .env
-nano .env
 
-# Start
-npm run dev
+# 3. Start Vite dev server on port 5174
+npm run dev -- --port 5174 --host 127.0.0.1
 ```
 
-## Configuration
-
 Edit `.env`:
-
-```bash
+```dotenv
 VITE_API_URL=http://localhost:3000/api
 VITE_AUTHENTIK_URL=https://auth.vaultscope.de
 VITE_OIDC_CLIENT_ID=vaultscope-admin
-VITE_OIDC_REDIRECT_URI=http://localhost:5173/auth/callback
+VITE_OIDC_REDIRECT_URI=http://localhost:5174/auth/callback
 ```
 
-## Authentik Setup
+---
 
-In Authentik, create OAuth2/OIDC provider:
-- Client ID: `vaultscope-admin`
-- Redirect URI: `http://localhost:5173/auth/callback`
-- Scopes: `openid profile email`
+## 3. Signing In & RBAC Permissions
 
-## Development
+1. Open `http://127.0.0.1:5174/login`.
+2. Sign in with an administrator account (stored in the `staff` table in PostgreSQL with an assigned role from the `roles` table).
+3. VAMOS issues an `Audience::Admin` JWT token and verifies granular permissions (`products.view`, `products.create`, `products.edit`, `customers.edit`, `settings.manage`, etc.) on every `/api/admin/*` request.
 
-```bash
-npm run dev      # Start dev server
-npm test         # Run tests
-npm run lint     # Lint code
-npm run build    # Production build
-```
+---
 
-## First Login
+## 4. Initial Post-Install Checklist in CAMOS
 
-1. Navigate to `http://localhost:5173`
-2. Click "Login"
-3. Authenticate with Authentik
-4. You'll be redirected to the dashboard
-
-**Note**: Your user must have admin role in the API database.
-
-## Common Issues
-
-### "Unauthorized" after login
-- Verify your user has admin role in database
-- Check JWT token in localStorage
-- Ensure API CORS includes `http://localhost:5173`
-
-### Can't connect to API
-- Verify API is running: `curl http://localhost:3000/api/health`
-- Check `VITE_API_URL` in `.env`
-
-### Authentication fails
-- Verify Authentik is accessible
-- Check client ID and redirect URI match Authentik
-- Clear localStorage and try again
-
-## Next Steps
-
-- Read [DEVELOPMENT.md](DEVELOPMENT.md) for development workflows
-- Review admin panel features
-- Configure provider connectors
+1. **Configure Pelican Panel & Cloudflare DNS (`/settings`)**:
+   - Open **Global Settings** → **Pelican Panel Integration (VaultScope OCD — ocd.vaultscope.de)**.
+   - Enter `pelican_url` (`https://ocd.vaultscope.de`), `pelican_app_api_key` (`papp_...`), `pelican_default_egg_id` (`1`), and `pelican_default_node_id` (`1`).
+   - Enter `cloudflare_api_token` (`Zone -> DNS -> Edit` on `vaultscope.dev`) and `cloudflare_target_ip` (`176.9.0.167`).
+   - Click **Save Changes**, then click **Test Pelican API** to verify live connection to `FSN1-Node-01`.
+2. **Create or Verify Products (`/products`)**:
+   - Review the OCD Compute plans (**Shared vCPU & Shared RAM**) and SFTP Storage plans.
+   - See **[Product Creation, Pelican Panel & Cloudflare Integration](PRODUCT_CREATION_AND_INTEGRATIONS.md)** for full details.

@@ -328,6 +328,8 @@ export interface PartnerWithProduct {
   commission_type?: 'percent' | 'fixed' | 'none' | null;
   commission_rate?: string | number | null;
   commission_fixed_eur?: string | number | null;
+  ocd_egg_uuid?: string | null;
+  ocd_template_slug?: string | null;
   per_sale_commission_eur?: string | number;
   earned_commission_eur?: string | number;
   created_at: string;

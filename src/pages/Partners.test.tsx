@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -93,5 +93,69 @@ describe('Partners', () => {
       </MemoryRouter>
     );
     expect(screen.getByText('Cut & Quota')).toBeDefined();
+  });
+
+  it('shows OCD Egg lock controls for odp products', async () => {
+    mockUseApi.mockImplementation((url: string) => {
+      if (url === '/admin/partners') {
+        return { data: [mockPartner], loading: false, error: null, refetch: vi.fn() } as any;
+      }
+      if (url === '/admin/products') {
+        return {
+          data: [
+            {
+              id: 'prod-cloud-1',
+              name: 'Cloud VPS',
+              target: 'vps-1',
+              category: 'vps',
+              provider: 'hetzner',
+              price: '5.00',
+              trial_days: 0,
+            },
+            {
+              id: 'prod-ocd-1',
+              name: 'OCD Container Starter',
+              target: 'ocd-starter',
+              category: 'odp',
+              provider: 'ocd_engine',
+              price: '0.00',
+              trial_days: 0,
+            },
+          ],
+          loading: false,
+          error: null,
+          refetch: vi.fn(),
+        } as any;
+      }
+      if (url === '/admin/ocd/pelican/status') {
+        return {
+          data: {
+            eggs: [
+              { id: 32, uuid: 'a891236f-5c8c-46ba-ba10-e2cf071739d1', name: 'Nodvard Deck' },
+            ],
+          },
+          loading: false,
+          error: null,
+          refetch: vi.fn(),
+        } as any;
+      }
+      return { data: [], loading: false, error: null, refetch: vi.fn() } as any;
+    });
+
+    const Partners = (await import('./Partners')).default;
+    render(
+      <MemoryRouter>
+        <Partners />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByText('New Partner Link'));
+    expect(screen.queryByText(/Lock to Specific OCD Egg Only/i)).toBeNull();
+
+    const select = screen.getByDisplayValue(/Cloud VPS/) as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: 'prod-ocd-1' } });
+
+    expect(screen.getByText(/Lock to Specific OCD Egg Only/i)).toBeDefined();
+    expect(screen.getByText(/#32 — Nodvard Deck/)).toBeDefined();
   });
 });

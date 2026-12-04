@@ -7,12 +7,19 @@ const DEFAULT_MFA_ENROLLMENT_URL = 'https://vaultscope.de/dashboard/profile/mfa'
 
 function resolveSafeMfaRedirectUrl(rawUrl?: string): string {
   if (!rawUrl || typeof rawUrl !== 'string') return DEFAULT_MFA_ENROLLMENT_URL;
-  const trimmed = rawUrl.trim();
-  if (
-    trimmed.startsWith('https://vaultscope.de/') ||
-    trimmed.startsWith('https://www.vaultscope.de/')
-  ) {
-    return trimmed;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'vaultscope.de' || parsed.hostname === 'www.vaultscope.de') &&
+      !parsed.username &&
+      !parsed.password &&
+      /^\/(de\/)?dashboard\/profile\/mfa/.test(parsed.pathname)
+    ) {
+      return parsed.href;
+    }
+  } catch {
+    // fall through to default
   }
   return DEFAULT_MFA_ENROLLMENT_URL;
 }

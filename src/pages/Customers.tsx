@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Routes, Route, Link, useParams, useNavigate } from 'react-router-dom';
 import { Page } from '../components/Layout';
 import { Plus, ArrowLeft, Server, LifeBuoy, ExternalLink, Ban, Play, Shield, Mail, CheckCircle2, Copy, Check, Trash2, Edit2, UserCheck, X } from 'lucide-react';
@@ -105,9 +105,11 @@ function CustomerList() {
   const handleImpersonateRow = async (c: Customer) => {
     try {
       const res = await api.post<{ impersonation_url: string }>(`/admin/customers/${c.id}/impersonate`);
-      if (res?.impersonation_url) {
+      if (res?.impersonation_url && /^https:\/\//i.test(res.impersonation_url)) {
         window.open(res.impersonation_url, '_blank', 'noopener,noreferrer');
         toast.success(`Impersonation session opened for ${c.name}`);
+      } else if (res?.impersonation_url) {
+        toast.error('Invalid impersonation URL returned by server');
       }
     } catch (err) {
       toast.error(`Failed to impersonate: ${err instanceof Error ? err.message : 'Unknown error'}`);
@@ -408,7 +410,6 @@ function CustomerDetail() {
   const [activeTab, setActiveTab] = useState<'services' | 'invoices' | 'tickets' | 'activity'>('services');
   const [notes, setNotes] = useState('');
   const [notesSaved, setNotesSaved] = useState(false);
-  const [notesInitialized, setNotesInitialized] = useState(false);
   const [updating, setUpdating] = useState(false);
 
   const canEdit = hasPermission('customers.edit');
@@ -493,9 +494,11 @@ function CustomerDetail() {
     setImpersonating(true);
     try {
       const res = await api.post<{ impersonation_url: string }>(`/admin/customers/${customer.id}/impersonate`);
-      if (res?.impersonation_url) {
+      if (res?.impersonation_url && /^https:\/\//i.test(res.impersonation_url)) {
         window.open(res.impersonation_url, '_blank', 'noopener,noreferrer');
         toast.success(`Impersonation session opened for ${customer.name}`);
+      } else if (res?.impersonation_url) {
+        toast.error('Invalid impersonation URL returned by server');
       }
     } catch (err) {
       toast.error(`Failed to impersonate customer: ${err instanceof Error ? err.message : 'Unknown error'}`);
@@ -596,10 +599,11 @@ function CustomerDetail() {
     }
   };
 
-  if (!notesInitialized && customer) {
-    setNotes(customer.notes || '');
-    setNotesInitialized(true);
-  }
+  useEffect(() => {
+    if (customer) {
+      setNotes(customer.notes || '');
+    }
+  }, [customer?.id]);
 
   if (loading) {
     return <Page title="Customer" requiredPermission="customers.view"><div className="p-8 text-center text-muted-foreground text-sm">Loading...</div></Page>;

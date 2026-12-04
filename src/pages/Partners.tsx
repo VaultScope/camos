@@ -27,6 +27,7 @@ import type { PartnerWithProduct, Product } from '../lib/types';
 export default function Partners() {
   const { data: partners, loading, refetch } = useApi<PartnerWithProduct[]>('/admin/partners');
   const { data: products } = useApi<Product[]>('/admin/products');
+  const { data: pelicanStatus } = useApi<{ eggs?: Array<{ id: number; uuid: string; name: string }> }>('/admin/ocd/pelican/status');
   const toast = useToast();
 
   const [showModal, setShowModal] = useState(false);
@@ -66,6 +67,8 @@ export default function Partners() {
     commission_type: 'none' as 'percent' | 'fixed' | 'none',
     commission_rate: '' as string | number,
     commission_fixed_eur: '' as string | number,
+    ocd_egg_uuid: '',
+    ocd_template_slug: '',
   });
 
   const handleOpenCreateModal = () => {
@@ -85,6 +88,8 @@ export default function Partners() {
       commission_type: 'none',
       commission_rate: '',
       commission_fixed_eur: '',
+      ocd_egg_uuid: '',
+      ocd_template_slug: '',
     });
     setShowModal(true);
   };
@@ -112,6 +117,8 @@ export default function Partners() {
       commission_type: (partner.commission_type as any) || 'none',
       commission_rate: partner.commission_rate !== null && partner.commission_rate !== undefined ? partner.commission_rate : '',
       commission_fixed_eur: partner.commission_fixed_eur !== null && partner.commission_fixed_eur !== undefined ? partner.commission_fixed_eur : '',
+      ocd_egg_uuid: partner.ocd_egg_uuid || '',
+      ocd_template_slug: partner.ocd_template_slug || '',
     });
     setShowModal(true);
   };
@@ -169,6 +176,8 @@ export default function Partners() {
         commission_fixed_eur: form.commission_type === 'fixed'
           ? parseCommissionNum(form.commission_fixed_eur)
           : null,
+        ocd_egg_uuid: form.ocd_egg_uuid.trim() || null,
+        ocd_template_slug: form.ocd_template_slug.trim() || null,
       };
 
       if (editingPartner) {
@@ -681,6 +690,54 @@ export default function Partners() {
                   ))}
                 </select>
               </div>
+
+              {(() => {
+                const selectedProd = (products || []).find(p => p.id === form.product_id);
+                const isOcdProd =
+                  selectedProd &&
+                  (selectedProd.provider === 'ocd_engine' ||
+                    ['odp', 'ocd'].includes((selectedProd.category || '').toLowerCase()));
+                if (!isOcdProd) return null;
+                const eggs = pelicanStatus?.eggs || [];
+                return (
+                  <div className="p-3.5 rounded-xl border border-violet-500/25 bg-violet-500/5 space-y-2.5">
+                    <label className="block text-xs uppercase tracking-wider text-foreground font-mono font-semibold">
+                      Lock to Specific OCD Egg Only (Optional)
+                    </label>
+                    <select
+                      value={form.ocd_egg_uuid}
+                      onChange={e => setForm({ ...form, ocd_egg_uuid: e.target.value })}
+                      className="w-full rounded-xl border border-border bg-background px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15"
+                    >
+                      <option value="">Any OCD App / Egg (Not locked)</option>
+                      {eggs.map(egg => (
+                        <option key={egg.uuid} value={egg.uuid}>
+                          #{egg.id} — {egg.name} ({egg.uuid})
+                        </option>
+                      ))}
+                    </select>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        placeholder="Egg UUID (e.g. a891236f-5c8c-46ba-ba10-e2cf071739d1)"
+                        value={form.ocd_egg_uuid}
+                        onChange={e => setForm({ ...form, ocd_egg_uuid: e.target.value })}
+                        className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-foreground/15"
+                      />
+                      <input
+                        type="text"
+                        placeholder="App Template Slug (e.g. nodvard-deck)"
+                        value={form.ocd_template_slug}
+                        onChange={e => setForm({ ...form, ocd_template_slug: e.target.value })}
+                        className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-foreground/15"
+                      />
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      When set, orders through this partner link can only provision this exact Pelican Egg / OCD app.
+                    </p>
+                  </div>
+                );
+              })()}
 
               <div>
                 <label className="block text-xs uppercase tracking-wider text-muted-foreground font-mono mb-1">

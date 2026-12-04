@@ -1698,6 +1698,9 @@ function ProductsList() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 border-b border-border pb-5">
         <p className="text-sm text-muted-foreground">Map your retail plans to underlying upstream infrastructure providers.</p>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Link to="/products/ocd-apps" className="flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm hover:bg-foreground/5 transition-colors">
+            <Cpu className="w-4 h-4" /> OCD App Store & Licenses
+          </Link>
           <button
             type="button"
             onClick={syncReliableSiteNl}
@@ -2108,12 +2111,334 @@ function ProductsList() {
   );
 }
 
+interface OcdTemplateRow {
+  id: string;
+  slug: string;
+  name: string;
+  category: string;
+  description: string;
+  image_repo: string;
+  default_tag: string;
+  default_port: number;
+  spdx_license: string;
+  license_tier: string;
+  source_code_url: string;
+  is_first_party: boolean;
+  allow_managed_commercial: boolean;
+  allow_byo_vps: boolean;
+}
+
+function OcdAppStoreManager() {
+  const { data: templates, loading, refetch } = useApi<OcdTemplateRow[]>('/admin/ocd/templates');
+  const toast = useToast();
+  const [showAdd, setShowAdd] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [verdict, setVerdict] = useState<any>(null);
+  const [form, setForm] = useState({
+    name: '',
+    category: 'Cloud & WebDAV',
+    description: '',
+    image_repo: '',
+    default_tag: 'latest',
+    default_port: 80,
+    spdx_license: 'MIT',
+    source_code_url: '',
+    is_first_party: false,
+    allow_managed_commercial: true,
+  });
+
+  const handleVerifyLicense = async (spdx: string, firstParty: boolean, srcUrl: string) => {
+    try {
+      const res = await api.post('/admin/ocd/verify-license', {
+        spdx_license: spdx,
+        is_first_party: firstParty,
+        source_code_url: srcUrl,
+      });
+      setVerdict(res);
+    } catch (err: any) {
+      setVerdict({ error: err?.message || 'License compliance check failed' });
+    }
+  };
+
+  const handleCreateTemplate = async () => {
+    if (!form.name.trim() || !form.image_repo.trim() || saving) return;
+    setSaving(true);
+    try {
+      await api.post('/admin/ocd/templates', form);
+      toast.success('OCD App Store template added with verified SPDX compliance');
+      setShowAdd(false);
+      setForm({
+        name: '',
+        category: 'Cloud & WebDAV',
+        description: '',
+        image_repo: '',
+        default_tag: 'latest',
+        default_port: 80,
+        spdx_license: 'MIT',
+        source_code_url: '',
+        is_first_party: false,
+        allow_managed_commercial: true,
+      });
+      setVerdict(null);
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to add OCD template');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteTemplate = async (id: string, name: string) => {
+    if (!confirm(`Delete OCD App Store template "${name}"?`)) return;
+    try {
+      await api.delete(`/admin/ocd/templates/${id}`);
+      toast.success(`Template "${name}" removed`);
+      refetch();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delete template');
+    }
+  };
+
+  return (
+    <Page title="OCD Docker App Store & License Compliance" requiredPermission="products.view">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 border-b border-border pb-5">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <Link to="/products" className="text-xs text-muted-foreground hover:text-foreground">
+              ← Back to Products
+            </Link>
+          </div>
+          <p className="text-sm text-muted-foreground flex items-center gap-2">
+            Manage Docker App Store blueprints and enforce SPDX open-source license compliance.
+            <HelpTooltip content="The License Compliance Guard automatically blocks third-party PolyForm Noncommercial, SSPL, BUSL, and Fair-Code (e.g. n8n Sustainable-Use) images from paid commercial managed tiers while permitting OSI-approved (MIT, Apache-2.0, GPLv3, AGPLv3 with source link) and first-party VaultScope apps (Pegasus)." />
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowAdd(true)}
+          className="inline-flex items-center gap-2 rounded-xl bg-foreground text-background px-4 py-2 text-sm font-medium hover:bg-foreground/90 cursor-pointer shrink-0"
+        >
+          <Plus className="w-4 h-4" /> Add Docker App Blueprint
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="p-8 text-center text-sm text-muted-foreground">Loading OCD App Store templates...</div>
+      ) : (
+        <div className="rounded-2xl border border-border bg-card shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <div className="min-w-[820px] divide-y divide-border">
+              <div className="p-4 bg-foreground/[0.03] text-xs font-medium uppercase tracking-wider grid grid-cols-7 text-muted-foreground">
+                <div className="col-span-2">Application</div>
+                <div>Docker Image</div>
+                <div>SPDX License</div>
+                <div>Compliance Tier</div>
+                <div>Commercial Managed</div>
+                <div className="text-right">Actions</div>
+              </div>
+              {(templates || []).map((t) => (
+                <div key={t.id} className="p-4 text-sm grid grid-cols-7 items-center hover:bg-foreground/[0.025]">
+                  <div className="col-span-2 pr-2">
+                    <div className="font-medium">{t.name}</div>
+                    <div className="text-xs text-muted-foreground">{t.category}</div>
+                  </div>
+                  <div className="font-mono text-xs truncate pr-2">
+                    {t.image_repo}:{t.default_tag}
+                  </div>
+                  <div>
+                    <span className="font-mono text-xs px-2 py-0.5 rounded border border-border">
+                      {t.spdx_license}
+                    </span>
+                  </div>
+                  <div>
+                    <span
+                      className={`text-[10px] uppercase px-2 py-0.5 rounded-full border ${
+                        t.license_tier === 'byo_only_restricted'
+                          ? 'border-amber-500/30 text-amber-500 bg-amber-500/10'
+                          : t.license_tier === 'first_party'
+                            ? 'border-purple-500/30 text-purple-400 bg-purple-500/10'
+                            : 'border-green-500/30 text-green-500 bg-green-500/10'
+                      }`}
+                    >
+                      {t.license_tier.replace(/_/g, ' ')}
+                    </span>
+                  </div>
+                  <div>
+                    {t.allow_managed_commercial ? (
+                      <span className="text-xs text-green-500 font-medium">Allowed (Managed + BYO VPS)</span>
+                    ) : (
+                      <span className="text-xs text-amber-500 font-medium">BYO VPS Only (Blocked on Managed)</span>
+                    )}
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteTemplate(t.id, t.name)}
+                      className="p-1.5 rounded-xl border border-red-500/30 text-red-500 hover:bg-red-500/10 cursor-pointer"
+                      title="Delete Blueprint"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showAdd && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-card rounded-2xl border border-border shadow-2xl p-6 max-w-lg w-full space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold">Add OCD Docker App Blueprint</h3>
+              <button onClick={() => setShowAdd(false)} className="p-1 text-muted-foreground hover:text-foreground cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground uppercase mb-1">App Name *</label>
+                <input
+                  type="text"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="e.g. Windmill Workflows"
+                  className="w-full rounded-xl border border-border bg-background p-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground uppercase mb-1">Category *</label>
+                <input
+                  type="text"
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                  className="w-full rounded-xl border border-border bg-background p-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div className="col-span-2">
+                <label className="block text-xs font-medium text-muted-foreground uppercase mb-1">Docker Image Repo *</label>
+                <input
+                  type="text"
+                  value={form.image_repo}
+                  onChange={(e) => setForm({ ...form, image_repo: e.target.value })}
+                  placeholder="ghcr.io/windmill-labs/windmill"
+                  className="w-full rounded-xl border border-border bg-background p-2 text-sm font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground uppercase mb-1">Tag</label>
+                <input
+                  type="text"
+                  value={form.default_tag}
+                  onChange={(e) => setForm({ ...form, default_tag: e.target.value })}
+                  className="w-full rounded-xl border border-border bg-background p-2 text-sm font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground uppercase mb-1">SPDX License *</label>
+                <select
+                  value={form.spdx_license}
+                  onChange={(e) => {
+                    const nextSpdx = e.target.value;
+                    setForm({ ...form, spdx_license: nextSpdx });
+                    handleVerifyLicense(nextSpdx, form.is_first_party, form.source_code_url);
+                  }}
+                  className="w-full rounded-xl border border-border bg-background p-2 text-sm font-mono"
+                >
+                  <option value="MIT">MIT (OSI Permissive)</option>
+                  <option value="Apache-2.0">Apache-2.0 (OSI Permissive)</option>
+                  <option value="BSD-3-Clause">BSD-3-Clause (OSI Permissive)</option>
+                  <option value="PostgreSQL">PostgreSQL (OSI Permissive)</option>
+                  <option value="GPL-3.0-only">GPL-3.0-only (OSI Copyleft)</option>
+                  <option value="AGPL-3.0-only">AGPL-3.0-only (Requires Source URL)</option>
+                  <option value="PolyForm-Noncommercial-1.0.0">PolyForm-Noncommercial-1.0.0</option>
+                  <option value="Sustainable-Use-1.0">Sustainable-Use-1.0 (Fair-Code / BYO Only)</option>
+                  <option value="SSPL-1.0">SSPL-1.0 (Restricted / BYO Only)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground uppercase mb-1">Upstream Source URL</label>
+                <input
+                  type="url"
+                  value={form.source_code_url}
+                  onChange={(e) => {
+                    const nextUrl = e.target.value;
+                    setForm({ ...form, source_code_url: nextUrl });
+                    handleVerifyLicense(form.spdx_license, form.is_first_party, nextUrl);
+                  }}
+                  placeholder="https://github.com/..."
+                  className="w-full rounded-xl border border-border bg-background p-2 text-sm font-mono"
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 text-xs cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.is_first_party}
+                onChange={(e) => {
+                  const fp = e.target.checked;
+                  setForm({ ...form, is_first_party: fp });
+                  handleVerifyLicense(form.spdx_license, fp, form.source_code_url);
+                }}
+                className="accent-foreground"
+              />
+              <span>First-Party VaultScope Software (e.g. Pegasus — VaultScope owns commercial copyright)</span>
+            </label>
+
+            {verdict && (
+              <div
+                className={`p-3 rounded-xl border text-xs ${
+                  verdict.error
+                    ? 'border-red-500/30 bg-red-500/10 text-red-400'
+                    : verdict.allow_managed_commercial
+                      ? 'border-green-500/30 bg-green-500/10 text-green-400'
+                      : 'border-amber-500/30 bg-amber-500/10 text-amber-400'
+                }`}
+              >
+                {verdict.error || verdict.compliance_note}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setShowAdd(false)}
+                className="px-4 py-2 rounded-xl text-sm text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleCreateTemplate}
+                disabled={saving || !form.name.trim() || !form.image_repo.trim()}
+                className="px-4 py-2 rounded-xl text-sm bg-foreground text-background font-medium hover:bg-foreground/90 disabled:opacity-50 cursor-pointer"
+              >
+                {saving ? 'Saving...' : 'Create Blueprint'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </Page>
+  );
+}
+
 export default function ProductsRouter() {
   return (
     <Routes>
       <Route path="/" element={<ProductsList />} />
       <Route path="new" element={<ProductsNew />} />
       <Route path="insights" element={<ProductsInsights />} />
+      <Route path="ocd-apps" element={<OcdAppStoreManager />} />
     </Routes>
   );
 }

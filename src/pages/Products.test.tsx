@@ -60,4 +60,45 @@ describe('Products', () => {
     expect(screen.getByText(/Review/i)).toBeDefined();
     expect(screen.getByText(/Quick Preset Template/i)).toBeDefined();
   });
+
+  it('renders OCD App Store link', async () => {
+    const Products = (await import('./Products')).default;
+    render(<MemoryRouter><Products /></MemoryRouter>);
+    expect(screen.getByText(/OCD App Store & Licenses/i)).toBeDefined();
+  });
+
+  it('renders OCD App Store manager route', async () => {
+    const Products = (await import('./Products')).default;
+    mockUseApi.mockReturnValue({
+      data: [
+        {
+          id: 'tpl-1',
+          slug: 'nodvard-deck',
+          name: 'Nodvard Deck',
+          category: 'Project Management',
+          description: 'Nodvard Deck for Pelican',
+          image_repo: 'ghcr.io/nodvard/deck-pelican',
+          default_tag: 'test',
+          default_port: 8000,
+          spdx_license: 'PolyForm-Noncommercial-1.0.0',
+          license_tier: 'licensed_commercial',
+          source_code_url: 'https://nodvard.de',
+          is_first_party: false,
+          allow_managed_commercial: true,
+          allow_byo_vps: true,
+        },
+      ],
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/ocd-apps']}>
+        <Products />
+      </MemoryRouter>
+    );
+    expect(screen.getByText(/OCD Docker App Store & License Compliance/i)).toBeDefined();
+    expect(screen.getByText('Nodvard Deck')).toBeDefined();
+  });
 });

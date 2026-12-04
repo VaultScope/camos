@@ -11,6 +11,9 @@ const SECRET_SETTING_KEYS = [
   'stripe_live_secret_key',
   'stripe_webhook_secret',
   'stripe_sandbox_secret_key',
+  'pelican_app_api_key',
+  'pelican_client_api_key',
+  'cloudflare_api_token',
 ] as const;
 
 type SecretSettingKey = (typeof SECRET_SETTING_KEYS)[number];
@@ -104,8 +107,35 @@ export default function Settings() {
     stripe_sandbox_public_key: '',
     stripe_sandbox_secret_key: '',
     stripe_sandbox_mode: false,
+    pelican_url: 'https://ocd.vaultscope.de',
+    pelican_app_api_key: '',
+    pelican_client_api_key: '',
+    pelican_default_egg_id: 1,
+    pelican_default_node_id: 1,
+    cloudflare_api_token: '',
+    cloudflare_zone_id: '',
+    cloudflare_target_ip: '176.9.0.167',
     custom_domain: '',
   });
+  const [pelicanStatus, setPelicanStatus] = useState<any>(null);
+  const [testingPelican, setTestingPelican] = useState(false);
+
+  const testPelicanConnection = async () => {
+    setTestingPelican(true);
+    try {
+      const res = await api.get<any>('/admin/ocd/pelican/status');
+      setPelicanStatus(res);
+      if (res?.connected) {
+        toast.success(`Connected to Pelican Panel (${res.pelican_url}) — ${res.nodes_count || 0} node(s), ${res.eggs_count || 0} egg(s)`);
+      } else {
+        toast.error(res?.error || res?.message || 'Pelican API not connected yet');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to test Pelican connection');
+    } finally {
+      setTestingPelican(false);
+    }
+  };
 
   useEffect(() => {
     api.get<Setting[]>('/admin/settings').then((data) => {
@@ -660,7 +690,175 @@ export default function Settings() {
             </div>
           </section>
 
-          {/* Domain Settings */}
+          {/* Pelican Panel (OCD Container Engine) */}
+          <section className={sectionCls}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border pb-2.5 mb-3">
+              <div>
+                <h3 className="text-sm font-semibold">Pelican Panel Integration (VaultScope OCD — ocd.vaultscope.de)</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Application API &amp; Client API credentials for automated container provisioning, database creation, and lifecycle control on <code>https://ocd.vaultscope.de</code>.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={testPelicanConnection}
+                disabled={testingPelican}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-border bg-background hover:bg-muted transition-colors cursor-pointer shrink-0"
+              >
+                <Send className="w-3.5 h-3.5" />
+                {testingPelican ? 'Testing API...' : 'Test Pelican API'}
+              </button>
+            </div>
+
+            {pelicanStatus && (
+              <div className={`mb-4 p-3 rounded-xl border text-xs font-mono ${pelicanStatus.connected ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400' : 'border-amber-500/30 bg-amber-500/10 text-amber-400'}`}>
+                {pelicanStatus.connected ? (
+                  <div>
+                    Connected to <strong>{pelicanStatus.pelican_url}</strong> · Nodes: {pelicanStatus.nodes_count} · Eggs: {pelicanStatus.eggs_count} · DB Hosts: {pelicanStatus.database_hosts_count} · Active Servers: {pelicanStatus.servers_count}
+                  </div>
+                ) : (
+                  <div>
+                    {pelicanStatus.error || pelicanStatus.message || 'Not connected'} (Save your Bearer token first, then click Test Pelican API)
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-1">
+                  <label className="block text-xs font-medium text-muted-foreground uppercase mb-1.5">
+                    Pelican Panel Base URL
+                  </label>
+                  <input
+                    type="url"
+                    value={settings.pelican_url}
+                    onChange={(e) => update('pelican_url', e.target.value)}
+                    placeholder="https://ocd.vaultscope.de"
+                    className={monoInputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-muted-foreground uppercase mb-1.5">
+                    Default Egg ID
+                  </label>
+                  <input
+                    type="number"
+                    value={settings.pelican_default_egg_id}
+                    onChange={(e) => update('pelican_default_egg_id', parseInt(e.target.value) || 1)}
+                    className={monoInputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-muted-foreground uppercase mb-1.5">
+                    Default Node ID
+                  </label>
+                  <input
+                    type="number"
+                    value={settings.pelican_default_node_id}
+                    onChange={(e) => update('pelican_default_node_id', parseInt(e.target.value) || 1)}
+                    className={monoInputCls}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-medium text-muted-foreground uppercase">
+                      Application API Bearer Token (<code>/api/application</code>)
+                    </label>
+                    {configuredSecrets.pelican_app_api_key && (
+                      <span className="text-[10px] font-mono text-emerald-500">Configured</span>
+                    )}
+                  </div>
+                  <input
+                    type="password"
+                    value={settings.pelican_app_api_key}
+                    onChange={(e) => update('pelican_app_api_key', e.target.value)}
+                    placeholder={
+                      configuredSecrets.pelican_app_api_key
+                        ? '•••••••••••••••••••••••• (leave blank to keep)'
+                        : 'peli_... or Bearer token'
+                    }
+                    className={monoInputCls}
+                  />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-medium text-muted-foreground uppercase">
+                      Client API Bearer Token (<code>/api/client</code>, Optional)
+                    </label>
+                    {configuredSecrets.pelican_client_api_key && (
+                      <span className="text-[10px] font-mono text-emerald-500">Configured</span>
+                    )}
+                  </div>
+                  <input
+                    type="password"
+                    value={settings.pelican_client_api_key}
+                    onChange={(e) => update('pelican_client_api_key', e.target.value)}
+                    placeholder={
+                      configuredSecrets.pelican_client_api_key
+                        ? '•••••••••••••••••••••••• (leave blank to keep)'
+                        : 'pelc_... (for container power signals)'
+                    }
+                    className={monoInputCls}
+                  />
+                </div>
+              </div>
+              {/* Cloudflare Auto-DNS for OCD Subdomains (*.vaultscope.dev) */}
+              <div className="pt-4 border-t border-border grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-medium text-muted-foreground uppercase">
+                      Cloudflare API Token (Zone DNS Edit)
+                    </label>
+                    {configuredSecrets.cloudflare_api_token && (
+                      <span className="text-[10px] font-mono text-emerald-500">Configured</span>
+                    )}
+                  </div>
+                  <input
+                    type="password"
+                    value={settings.cloudflare_api_token}
+                    onChange={(e) => update('cloudflare_api_token', e.target.value)}
+                    placeholder={
+                      configuredSecrets.cloudflare_api_token
+                        ? '•••••••••••••••••••••••• (leave blank to keep)'
+                        : 'Cloudflare API Bearer Token'
+                    }
+                    className={monoInputCls}
+                  />
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    Auto-creates &amp; deletes <code>*.vaultscope.dev</code> records in Cloudflare DNS.
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-muted-foreground uppercase mb-1.5">
+                    Cloudflare Zone ID (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.cloudflare_zone_id}
+                    onChange={(e) => update('cloudflare_zone_id', e.target.value)}
+                    placeholder="Auto-detected for vaultscope.dev"
+                    className={monoInputCls}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-muted-foreground uppercase mb-1.5">
+                    OCD Target IP (Cloudflare A Record)
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.cloudflare_target_ip}
+                    onChange={(e) => update('cloudflare_target_ip', e.target.value)}
+                    placeholder="176.9.0.167"
+                    className={monoInputCls}
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
           <section className={sectionCls}>
             <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-4">Domain Settings</h3>
             <div>
