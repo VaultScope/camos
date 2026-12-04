@@ -22,6 +22,7 @@ import {
 import { useApi } from '../lib/hooks';
 import { api } from '../lib/api';
 import { useToast } from '../components/Toast';
+import { PartnerCampaignModal, type PartnerFormState } from '../components/PartnerCampaignModal';
 import type { PartnerWithProduct, Product } from '../lib/types';
 
 export default function Partners() {
@@ -52,7 +53,7 @@ export default function Partners() {
     return isNaN(parsed) ? null : parsed;
   };
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<PartnerFormState>({
     name: '',
     slug: '',
     product_id: '',
@@ -232,6 +233,8 @@ export default function Partners() {
         commission_fixed_eur: quickCutForm.commission_type === 'fixed'
           ? parseCommissionNum(quickCutForm.commission_fixed_eur)
           : null,
+        ocd_egg_uuid: quickCutPartner.ocd_egg_uuid ?? null,
+        ocd_template_slug: quickCutPartner.ocd_template_slug ?? null,
       };
 
       await api.put(`/admin/partners/${quickCutPartner.id}`, payload);
@@ -262,6 +265,8 @@ export default function Partners() {
         commission_type: partner.commission_type || 'none',
         commission_rate: partner.commission_rate,
         commission_fixed_eur: partner.commission_fixed_eur,
+        ocd_egg_uuid: partner.ocd_egg_uuid ?? null,
+        ocd_template_slug: partner.ocd_template_slug ?? null,
       });
       refetch();
     } catch (err) {
@@ -629,430 +634,19 @@ export default function Partners() {
       </div>
 
       {/* Create / Edit Modal */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-ui-fade">
-          <div className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-lg p-5 sm:p-6 my-8 space-y-5 max-h-[90dvh] overflow-y-auto animate-ui-scale">
-            <div className="flex justify-between items-center border-b border-border pb-4">
-              <h2 className="text-lg font-medium">
-                {editingPartner ? `Edit Partner: ${editingPartner.name}` : 'New Partner Campaign'}
-              </h2>
-              <button
-                onClick={() => setShowModal(false)}
-                className="text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs uppercase tracking-wider text-muted-foreground font-mono mb-1">
-                  Partner / Influencer Name *
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. HardwareLuxx, TechWithTim"
-                  value={form.name}
-                  onChange={e => handleNameChange(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs uppercase tracking-wider text-muted-foreground font-mono mb-1">
-                  URL Slug * (<code className="text-[11px]">domain.com/ps/{form.slug || ':slug'}</code>)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. hardwareluxx"
-                  value={form.slug}
-                  onChange={e => setForm({ ...form, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, '') })}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs uppercase tracking-wider text-muted-foreground font-mono mb-1">
-                  Linked Product *
-                </label>
-                <select
-                  value={form.product_id}
-                  onChange={e => setForm({ ...form, product_id: e.target.value })}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50"
-                >
-                  <option value="" disabled>Select a product to promote</option>
-                  {(products || []).map(prod => (
-                    <option key={prod.id} value={prod.id}>
-                      {prod.name} ({prod.target}) — €{(parseFloat(prod.price) * 1.19).toFixed(2)}/mo
-                      {prod.trial_days ? ` (${prod.trial_days}d default trial)` : ''}
-                      {prod.quota_gb ? ` [${prod.trial_quota_gb ?? 5}GB trial → ${prod.quota_gb}GB paid]` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {(() => {
-                const selectedProd = (products || []).find(p => p.id === form.product_id);
-                const isOcdProd =
-                  selectedProd &&
-                  (selectedProd.provider === 'ocd_engine' ||
-                    ['odp', 'ocd'].includes((selectedProd.category || '').toLowerCase()));
-                if (!isOcdProd) return null;
-                const eggs = pelicanStatus?.eggs || [];
-                return (
-                  <div className="p-3.5 rounded-xl border border-violet-500/25 bg-violet-500/5 space-y-2.5">
-                    <label className="block text-xs uppercase tracking-wider text-foreground font-mono font-semibold">
-                      Lock to Specific OCD Egg Only (Optional)
-                    </label>
-                    <select
-                      value={form.ocd_egg_uuid}
-                      onChange={e => setForm({ ...form, ocd_egg_uuid: e.target.value })}
-                      className="w-full rounded-xl border border-border bg-background px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15"
-                    >
-                      <option value="">Any OCD App / Egg (Not locked)</option>
-                      {eggs.map(egg => (
-                        <option key={egg.uuid} value={egg.uuid}>
-                          #{egg.id} — {egg.name} ({egg.uuid})
-                        </option>
-                      ))}
-                    </select>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        placeholder="Egg UUID (e.g. a891236f-5c8c-46ba-ba10-e2cf071739d1)"
-                        value={form.ocd_egg_uuid}
-                        onChange={e => setForm({ ...form, ocd_egg_uuid: e.target.value })}
-                        className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-foreground/15"
-                      />
-                      <input
-                        type="text"
-                        placeholder="App Template Slug (e.g. nodvard-deck)"
-                        value={form.ocd_template_slug}
-                        onChange={e => setForm({ ...form, ocd_template_slug: e.target.value })}
-                        className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-foreground/15"
-                      />
-                    </div>
-                    <p className="text-[11px] text-muted-foreground">
-                      When set, orders through this partner link can only provision this exact Pelican Egg / OCD app.
-                    </p>
-                  </div>
-                );
-              })()}
-
-              <div>
-                <label className="block text-xs uppercase tracking-wider text-muted-foreground font-mono mb-1">
-                  Trial Period Override (Days)
-                </label>
-                <input
-                  type="number"
-                  placeholder="Leave empty to use product's default trial period"
-                  value={form.trial_days_override}
-                  onChange={e => setForm({ ...form, trial_days_override: e.target.value })}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50"
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  Overrides product trial days specifically for visitors using this partner link (e.g. 14, 30, 60 days).
-                </p>
-              </div>
-
-              {/* Storage Quota Overrides */}
-              <div className="p-4 border border-cyan-500/20 bg-cyan-500/5 rounded space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <HardDrive className="w-4 h-4 text-cyan-400" />
-                    <label className="text-xs uppercase tracking-wider text-foreground font-mono font-semibold">
-                      Trial Storage Quota (GB)
-                    </label>
-                  </div>
-                  {(() => {
-                    const selectedProd = (products || []).find(p => p.id === form.product_id);
-                    if (!selectedProd) return null;
-                    return (
-                      <span className="text-[11px] text-cyan-400 font-mono font-medium">
-                        Plan Quota: {selectedProd.quota_gb ?? 150} GB
-                      </span>
-                    );
-                  })()}
-                </div>
-
-                <div>
-                  <label className="block text-xs text-muted-foreground font-medium mb-1">
-                    Storage Size during Free Trial (GB)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    placeholder="e.g. 25"
-                    value={form.trial_quota_gb_override}
-                    onChange={e => setForm({ ...form, trial_quota_gb_override: e.target.value })}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50 font-mono"
-                  />
-                  {(() => {
-                    const selectedProd = (products || []).find(p => p.id === form.product_id);
-                    const planGb = selectedProd?.quota_gb ?? 150;
-                    return (
-                      <p className="text-[11px] text-muted-foreground mt-1.5">
-                        Storage allocated during the trial. Customers automatically upgrade to the full <strong>{planGb} GB</strong> plan upon renewal.
-                      </p>
-                    );
-                  })()}
-                </div>
-              </div>
-
-              {/* Partner Commission Cut (Admin only) */}
-              <div className="p-4 border border-border bg-muted/10 rounded space-y-3.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Coins className="w-4 h-4 text-emerald-500" />
-                    <label className="text-xs uppercase tracking-wider text-foreground font-mono font-semibold">
-                      Partner Cut / Commission
-                    </label>
-                  </div>
-                  <span className="text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded border border-emerald-500/20">
-                    Admin Only
-                  </span>
-                </div>
-
-                {/* 3-Way Segmented Tabs */}
-                <div className="grid grid-cols-3 gap-1 p-1 bg-background border border-border rounded">
-                  <button
-                    type="button"
-                    onClick={() => setForm(prev => ({ ...prev, commission_type: 'none' }))}
-                    className={`py-1.5 text-xs font-medium rounded transition-all cursor-pointer ${
-                      form.commission_type === 'none'
-                        ? 'bg-muted text-foreground font-semibold shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    No Cut (0)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setForm(prev => ({
-                      ...prev,
-                      commission_type: 'percent',
-                      commission_rate: prev.commission_rate || '15',
-                    }))}
-                    className={`py-1.5 text-xs font-medium rounded transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                      form.commission_type === 'percent'
-                        ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30 font-semibold'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    <Percent className="w-3 h-3" />
-                    Percent (%)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setForm(prev => ({
-                      ...prev,
-                      commission_type: 'fixed',
-                      commission_fixed_eur: prev.commission_fixed_eur || '5.00',
-                    }))}
-                    className={`py-1.5 text-xs font-medium rounded transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                      form.commission_type === 'fixed'
-                        ? 'bg-purple-500/20 text-purple-400 border border-purple-500/30 font-semibold'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    <Coins className="w-3 h-3" />
-                    Fixed Euro (€)
-                  </button>
-                </div>
-
-                {form.commission_type === 'percent' && (
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs text-muted-foreground font-medium">
-                        Commission Percentage (%) per Sale
-                      </label>
-                      <div className="flex items-center gap-1">
-                        {[5, 10, 15, 20, 25, 30].map(pct => (
-                          <button
-                            key={pct}
-                            type="button"
-                            onClick={() => setForm(prev => ({ ...prev, commission_rate: pct }))}
-                            className={`px-1.5 py-0.5 text-[11px] font-mono rounded border transition-colors cursor-pointer ${
-                              String(form.commission_rate) === String(pct)
-                                ? 'bg-blue-500/20 text-blue-400 border-blue-500/40 font-semibold'
-                                : 'bg-background border-border text-muted-foreground hover:text-foreground hover:border-foreground/30'
-                            }`}
-                          >
-                            {pct}%
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="e.g. 15 or 15.5"
-                        value={form.commission_rate}
-                        onChange={e => setForm({ ...form, commission_rate: e.target.value })}
-                        className="w-full rounded-xl border border-border bg-background px-3.5 py-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50 font-mono"
-                      />
-                      <span className="absolute right-3 top-2 text-sm text-muted-foreground font-mono">%</span>
-                    </div>
-
-                    {form.commission_rate && (
-                      <div className="text-xs bg-blue-500/10 border border-blue-500/20 text-blue-400 p-2.5 rounded flex items-center justify-between">
-                        <span>Partner Cut per conversion:</span>
-                        <strong className="text-sm font-mono text-foreground">
-                          €{(((products || []).find(p => p.id === form.product_id) ? parseFloat((products || []).find(p => p.id === form.product_id)!.price) * ((parseCommissionNum(form.commission_rate) || 0) / 100) : 0)).toFixed(2)}
-                        </strong>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {form.commission_type === 'fixed' && (
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs text-muted-foreground font-medium">
-                        Fixed Amount (€) per Sale
-                      </label>
-                      <div className="flex items-center gap-1">
-                        {[1, 2.5, 5, 10, 15].map(amt => (
-                          <button
-                            key={amt}
-                            type="button"
-                            onClick={() => setForm(prev => ({ ...prev, commission_fixed_eur: amt.toFixed(2) }))}
-                            className={`px-1.5 py-0.5 text-[11px] font-mono rounded border transition-colors cursor-pointer ${
-                              String(form.commission_fixed_eur) === amt.toFixed(2) || String(form.commission_fixed_eur) === String(amt)
-                                ? 'bg-purple-500/20 text-purple-400 border-purple-500/40 font-semibold'
-                                : 'bg-background border-border text-muted-foreground hover:text-foreground hover:border-foreground/30'
-                            }`}
-                          >
-                            €{amt}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="e.g. 5.00"
-                        value={form.commission_fixed_eur}
-                        onChange={e => setForm({ ...form, commission_fixed_eur: e.target.value })}
-                        className="w-full rounded-xl border border-border bg-background px-3.5 py-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50 font-mono"
-                      />
-                      <span className="absolute right-3 top-2 text-sm text-muted-foreground font-mono">€</span>
-                    </div>
-
-                    {form.commission_fixed_eur && (
-                      <div className="text-xs bg-purple-500/10 border border-purple-500/20 text-purple-400 p-2.5 rounded flex items-center justify-between">
-                        <span>Partner Cut per conversion:</span>
-                        <strong className="text-sm font-mono text-foreground">
-                          €{(parseCommissionNum(form.commission_fixed_eur) || 0).toFixed(2)}
-                        </strong>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-xs uppercase tracking-wider text-muted-foreground font-mono mb-1">
-                  Badge Text (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Community Special, Official Partner"
-                  value={form.badge_text}
-                  onChange={e => setForm({ ...form, badge_text: e.target.value })}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs uppercase tracking-wider text-muted-foreground font-mono mb-1">
-                  Custom Headline (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Exclusive Free 30-Day Cloud Trial for HardwareLuxx"
-                  value={form.headline}
-                  onChange={e => setForm({ ...form, headline: e.target.value })}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs uppercase tracking-wider text-muted-foreground font-mono mb-1">
-                  Custom Description (Optional)
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Custom intro paragraph for the landing page..."
-                  value={form.description}
-                  onChange={e => setForm({ ...form, description: e.target.value })}
-                  className="w-full border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:border-foreground/50 resize-none"
-                />
-              </div>
-
-              <div className="p-3 border border-border bg-muted/10 rounded space-y-1">
-                <div className="flex items-start gap-2.5">
-                  <input
-                    type="checkbox"
-                    id="limitOnePerUserCheckbox"
-                    checked={form.limit_one_per_user}
-                    onChange={e => setForm({ ...form, limit_one_per_user: e.target.checked })}
-                    className="mt-0.5 rounded border-border accent-foreground cursor-pointer"
-                  />
-                  <div>
-                    <label htmlFor="limitOnePerUserCheckbox" className="text-sm font-medium cursor-pointer select-none block text-foreground">
-                      Can only be claimed once per user
-                    </label>
-                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                      Restricts activation of this partner campaign to 1 per customer account. Prevents repeat claims and promotional abuse.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="activeCheckbox"
-                  checked={form.active}
-                  onChange={e => setForm({ ...form, active: e.target.checked })}
-                  className="rounded border-border accent-foreground cursor-pointer"
-                />
-                <label htmlFor="activeCheckbox" className="text-sm cursor-pointer select-none">
-                  Campaign is active and accessible to visitors
-                </label>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-3 border-t border-border pt-4">
-              <button
-                type="button"
-                onClick={() => setShowModal(false)}
-                className="rounded-xl border border-border px-4 py-2 text-sm hover:bg-muted/20 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={saving || !form.name.trim() || !form.slug.trim() || !form.product_id}
-                className="rounded-xl bg-foreground text-background font-medium px-5 py-2 text-sm hover:bg-foreground/90 disabled:opacity-50 cursor-pointer flex items-center gap-2"
-              >
-                {saving ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    Saving...
-                  </>
-                ) : (
-                  editingPartner ? 'Update Partner' : 'Create Campaign'
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PartnerCampaignModal
+        open={showModal}
+        editingPartner={editingPartner}
+        form={form}
+        setForm={setForm}
+        onNameChange={handleNameChange}
+        products={products || []}
+        pelicanEggs={pelicanStatus?.eggs || []}
+        parseCommissionNum={parseCommissionNum}
+        saving={saving}
+        onClose={() => setShowModal(false)}
+        onSave={handleSave}
+      />
       {/* Dedicated Quick Cut Modal */}
       {quickCutPartner && (
         <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-ui-fade">

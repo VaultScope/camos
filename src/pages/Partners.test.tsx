@@ -151,11 +151,13 @@ describe('Partners', () => {
 
     fireEvent.click(screen.getByText('New Partner Link'));
     expect(screen.queryByText(/Lock to Specific OCD Egg Only/i)).toBeNull();
+    expect(screen.queryByText(/Trial Storage Quota/i)).toBeNull();
 
     const select = screen.getByDisplayValue(/Cloud VPS/) as HTMLSelectElement;
     fireEvent.change(select, { target: { value: 'prod-ocd-1' } });
 
     expect(screen.getByText(/Lock to Specific OCD Egg Only/i)).toBeDefined();
     expect(screen.getByText(/#32 — Nodvard Deck/)).toBeDefined();
+    expect(screen.queryByText(/Trial Storage Quota/i)).toBeNull();
   });
 });
