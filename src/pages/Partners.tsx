@@ -29,6 +29,7 @@ export default function Partners() {
   const { data: partners, loading, refetch } = useApi<PartnerWithProduct[]>('/admin/partners');
   const { data: products } = useApi<Product[]>('/admin/products');
   const { data: pelicanStatus } = useApi<{ eggs?: Array<{ id: number; uuid: string; name: string }> }>('/admin/ocd/pelican/status');
+  const { data: ocdTemplates } = useApi<Array<{ slug: string; name: string }>>('/admin/ocd/templates');
   const toast = useToast();
 
   const [showModal, setShowModal] = useState(false);
@@ -70,6 +71,8 @@ export default function Partners() {
     commission_fixed_eur: '' as string | number,
     ocd_egg_uuid: '',
     ocd_template_slug: '',
+    addon_grant_type: '',
+    addon_grant_months: '',
   });
 
   const handleOpenCreateModal = () => {
@@ -91,6 +94,8 @@ export default function Partners() {
       commission_fixed_eur: '',
       ocd_egg_uuid: '',
       ocd_template_slug: '',
+      addon_grant_type: '',
+      addon_grant_months: '',
     });
     setShowModal(true);
   };
@@ -120,6 +125,11 @@ export default function Partners() {
       commission_fixed_eur: partner.commission_fixed_eur !== null && partner.commission_fixed_eur !== undefined ? partner.commission_fixed_eur : '',
       ocd_egg_uuid: partner.ocd_egg_uuid || '',
       ocd_template_slug: partner.ocd_template_slug || '',
+      addon_grant_type: partner.addon_grant_type || '',
+      addon_grant_months:
+        partner.addon_grant_months !== null && partner.addon_grant_months !== undefined
+          ? partner.addon_grant_months
+          : '',
     });
     setShowModal(true);
   };
@@ -152,6 +162,13 @@ export default function Partners() {
       return;
     }
 
+    const grantEnabled = form.addon_grant_type !== '';
+    const grantMonths = grantEnabled ? parseInt(String(form.addon_grant_months), 10) : null;
+    if (grantEnabled && (!Number.isFinite(grantMonths) || (grantMonths as number) < 1 || (grantMonths as number) > 12)) {
+      toast.error('Add-on duration must be between 1 and 12 months.');
+      return;
+    }
+
     setSaving(true);
     try {
       const payload = {
@@ -179,6 +196,8 @@ export default function Partners() {
           : null,
         ocd_egg_uuid: form.ocd_egg_uuid.trim() || null,
         ocd_template_slug: form.ocd_template_slug.trim() || null,
+        addon_grant_type: grantEnabled ? form.addon_grant_type : null,
+        addon_grant_months: grantEnabled ? grantMonths : null,
       };
 
       if (editingPartner) {
@@ -235,6 +254,8 @@ export default function Partners() {
           : null,
         ocd_egg_uuid: quickCutPartner.ocd_egg_uuid ?? null,
         ocd_template_slug: quickCutPartner.ocd_template_slug ?? null,
+        addon_grant_type: quickCutPartner.addon_grant_type ?? null,
+        addon_grant_months: quickCutPartner.addon_grant_months ?? null,
       };
 
       await api.put(`/admin/partners/${quickCutPartner.id}`, payload);
@@ -267,6 +288,8 @@ export default function Partners() {
         commission_fixed_eur: partner.commission_fixed_eur,
         ocd_egg_uuid: partner.ocd_egg_uuid ?? null,
         ocd_template_slug: partner.ocd_template_slug ?? null,
+        addon_grant_type: partner.addon_grant_type ?? null,
+        addon_grant_months: partner.addon_grant_months ?? null,
       });
       refetch();
     } catch (err) {
@@ -642,6 +665,7 @@ export default function Partners() {
         onNameChange={handleNameChange}
         products={products || []}
         pelicanEggs={pelicanStatus?.eggs || []}
+            ocdTemplates={ocdTemplates || []}
         parseCommissionNum={parseCommissionNum}
         saving={saving}
         onClose={() => setShowModal(false)}

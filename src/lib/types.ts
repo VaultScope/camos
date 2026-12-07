@@ -330,6 +330,8 @@ export interface PartnerWithProduct {
   commission_fixed_eur?: string | number | null;
   ocd_egg_uuid?: string | null;
   ocd_template_slug?: string | null;
+  addon_grant_type?: string | null;
+  addon_grant_months?: number | null;
   per_sale_commission_eur?: string | number;
   earned_commission_eur?: string | number;
   created_at: string;

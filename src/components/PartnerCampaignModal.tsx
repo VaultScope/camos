@@ -1,4 +1,4 @@
-import { Coins, HardDrive, Layers, Percent, RefreshCw, X } from 'lucide-react';
+import { Coins, Gift, HardDrive, Layers, Percent, RefreshCw, X } from 'lucide-react';
 import type { PartnerWithProduct, Product } from '../lib/types';
 
 export interface PartnerFormState {
@@ -18,6 +18,8 @@ export interface PartnerFormState {
   commission_fixed_eur: string | number;
   ocd_egg_uuid: string;
   ocd_template_slug: string;
+  addon_grant_type: string;
+  addon_grant_months: string | number;
 }
 
 interface PartnerCampaignModalProps {
@@ -28,6 +30,7 @@ interface PartnerCampaignModalProps {
   onNameChange: (name: string) => void;
   products: Product[];
   pelicanEggs: Array<{ id: number; uuid: string; name: string }>;
+  ocdTemplates?: Array<{ slug: string; name: string }>;
   parseCommissionNum: (val: string | number | null | undefined) => number | null;
   saving: boolean;
   onClose: () => void;
@@ -61,6 +64,7 @@ export function PartnerCampaignModal({
   onNameChange,
   products,
   pelicanEggs,
+  ocdTemplates = [],
   parseCommissionNum,
   saving,
   onClose,
@@ -178,52 +182,139 @@ export function PartnerCampaignModal({
             <div className="flex items-center gap-2">
               <Layers className="w-4 h-4 text-muted-foreground" />
               <span className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground">
-                Lock to Specific OCD Egg Only (Optional)
+                Lock to Specific OCD App / Egg (Optional)
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className={LABEL_CLS}>Pelican Egg</label>
+                <label htmlFor="partnerOcdTemplate" className={LABEL_CLS}>
+                  App Template
+                </label>
                 <select
-                  value={form.ocd_egg_uuid}
-                  onChange={(e) => setForm({ ...form, ocd_egg_uuid: e.target.value })}
+                  id="partnerOcdTemplate"
+                  value={form.ocd_template_slug}
+                  onChange={(e) => setForm({ ...form, ocd_template_slug: e.target.value })}
                   className={FIELD_CLS}
                 >
-                  <option value="">Any OCD App / Egg (Not locked)</option>
-                  {pelicanEggs.map((egg) => (
-                    <option key={egg.uuid} value={egg.uuid}>
-                      #{egg.id} — {egg.name}
+                  <option value="">Any app (not locked)</option>
+                  {form.ocd_template_slug &&
+                    !ocdTemplates.some((t) => t.slug === form.ocd_template_slug) && (
+                      <option value={form.ocd_template_slug}>{form.ocd_template_slug} (custom)</option>
+                    )}
+                  {ocdTemplates.map((tpl) => (
+                    <option key={tpl.slug} value={tpl.slug}>
+                      {tpl.name} ({tpl.slug})
                     </option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label className={LABEL_CLS}>App Template Slug</label>
-                <input
-                  type="text"
-                  placeholder="e.g. nodvard-deck"
-                  value={form.ocd_template_slug}
-                  onChange={(e) => setForm({ ...form, ocd_template_slug: e.target.value })}
-                  className={`${FIELD_CLS} font-mono`}
-                />
+                <label htmlFor="partnerOcdEgg" className={LABEL_CLS}>
+                  Pelican Egg
+                </label>
+                <select
+                  id="partnerOcdEgg"
+                  value={form.ocd_egg_uuid}
+                  onChange={(e) => setForm({ ...form, ocd_egg_uuid: e.target.value })}
+                  className={FIELD_CLS}
+                >
+                  <option value="">Auto (derived from app)</option>
+                  {form.ocd_egg_uuid && !pelicanEggs.some((egg) => egg.uuid === form.ocd_egg_uuid) && (
+                    <option value={form.ocd_egg_uuid}>{form.ocd_egg_uuid} (custom)</option>
+                  )}
+                  {pelicanEggs.map((egg) => (
+                    <option key={egg.uuid} value={egg.uuid}>
+                      #{egg.id} — {egg.name}
+                    </option>
+                  ))}
+                </select>
+                {pelicanEggs.length === 0 && (
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    No eggs loaded from Pelican. Check the Pelican connection in Settings.
+                  </p>
+                )}
               </div>
-            </div>
-
-            <div>
-              <label className={LABEL_CLS}>Custom Egg UUID (Optional Override)</label>
-              <input
-                type="text"
-                placeholder="Egg UUID (optional)"
-                value={form.ocd_egg_uuid}
-                onChange={(e) => setForm({ ...form, ocd_egg_uuid: e.target.value })}
-                className={`${FIELD_CLS} font-mono text-xs`}
-              />
             </div>
           </div>
         )}
 
+        {/* Contextual: Bundled Add-On Grant */}
+        {showOcdOptions && (
+          <div className="p-4 rounded-xl border border-border bg-muted/15 space-y-3">
+            <div className="flex items-center gap-2">
+              <Gift className="w-4 h-4 text-muted-foreground" />
+              <span className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground">
+                Bundled Add-On (Optional)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="partnerAddonType" className={LABEL_CLS}>
+                  Add-On
+                </label>
+                <select
+                  id="partnerAddonType"
+                  value={form.addon_grant_type}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      addon_grant_type: e.target.value,
+                      addon_grant_months: e.target.value ? form.addon_grant_months || 12 : '',
+                    })
+                  }
+                  className={FIELD_CLS}
+                >
+                  <option value="">None</option>
+                  <option value="ocd_domain">Domain Add-On (+5 subdomains, custom domains)</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="partnerAddonMonths" className={LABEL_CLS}>
+                  Free For (Months)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="partnerAddonMonths"
+                    type="number"
+                    min="1"
+                    max="12"
+                    disabled={!form.addon_grant_type}
+                    value={form.addon_grant_months}
+                    onChange={(e) => setForm({ ...form, addon_grant_months: e.target.value })}
+                    className={`${FIELD_CLS} font-mono disabled:opacity-50`}
+                  />
+                  {[1, 3, 6, 12].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      disabled={!form.addon_grant_type}
+                      onClick={() => setForm((prev) => ({ ...prev, addon_grant_months: m }))}
+                      className={`px-2 py-1 text-[11px] font-mono rounded-md border transition-colors cursor-pointer disabled:opacity-40 ${
+                        String(form.addon_grant_months) === String(m)
+                          ? 'bg-foreground text-background border-foreground font-semibold'
+                          : 'bg-background border-border text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {form.addon_grant_type && (
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                Granted when a customer claims this campaign. Ends after{' '}
+                {form.addon_grant_months || '…'} month(s) or when the claimed instance is deleted,
+                whichever comes first. A customer's paid add-on is never replaced.
+              </p>
+            )}
+          </div>
+        )}
         {/* Contextual: Storage Trial Quota */}
         {showStorageQuota && (
           <div className="p-4 rounded-xl border border-border bg-muted/15 space-y-2.5">

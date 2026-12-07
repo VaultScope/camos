@@ -127,6 +127,14 @@ describe('Partners', () => {
           refetch: vi.fn(),
         } as any;
       }
+      if (url === '/admin/ocd/templates') {
+        return {
+          data: [{ slug: 'nodvard-deck', name: 'Nodvard Deck App' }],
+          loading: false,
+          error: null,
+          refetch: vi.fn(),
+        } as any;
+      }
       if (url === '/admin/ocd/pelican/status') {
         return {
           data: {
@@ -150,14 +158,24 @@ describe('Partners', () => {
     );
 
     fireEvent.click(screen.getByText('New Partner Link'));
-    expect(screen.queryByText(/Lock to Specific OCD Egg Only/i)).toBeNull();
+    expect(screen.queryByText(/Lock to Specific OCD App/i)).toBeNull();
+    expect(screen.queryByText(/Bundled Add-On/i)).toBeNull();
     expect(screen.queryByText(/Trial Storage Quota/i)).toBeNull();
 
     const select = screen.getByDisplayValue(/Cloud VPS/) as HTMLSelectElement;
     fireEvent.change(select, { target: { value: 'prod-ocd-1' } });
 
-    expect(screen.getByText(/Lock to Specific OCD Egg Only/i)).toBeDefined();
+    expect(screen.getByText(/Lock to Specific OCD App/i)).toBeDefined();
     expect(screen.getByText(/#32 — Nodvard Deck/)).toBeDefined();
+    expect(screen.getByText(/Nodvard Deck App \(nodvard-deck\)/)).toBeDefined();
+
+    // Bundled add-on: months input is disabled until an add-on is picked
+    expect(screen.getByText(/Bundled Add-On/i)).toBeDefined();
+    const months = screen.getByLabelText(/Free For \(Months\)/i) as HTMLInputElement;
+    expect(months.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/^Add-On$/i), { target: { value: 'ocd_domain' } });
+    expect(months.disabled).toBe(false);
+    expect(months.value).toBe('12');
     expect(screen.queryByText(/Trial Storage Quota/i)).toBeNull();
   });
 });
