@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import * as Sentry from '@sentry/react';
 import { MobileNavProvider, Sidebar } from './components/Layout';
 import { AuthGuard } from './components/AuthGuard';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -30,6 +31,8 @@ const EmailTemplates = lazy(routeLoaders.emailTemplates);
 const InternalTools = lazy(routeLoaders.internalTools);
 const BlogList = lazy(routeLoaders.blogList);
 const BlogEdit = lazy(routeLoaders.blogEdit);
+
+const SentryRoutes = Sentry.wrapReactRouterRouting(Routes);
 
 function RouteSkeleton() {
   return (
@@ -65,7 +68,7 @@ export default function App() {
       <ToastProvider>
         <ExplainModeProvider>
           <Router>
-            <Routes>
+            <SentryRoutes>
               <Route
                 path="/login"
                 element={
@@ -83,7 +86,7 @@ export default function App() {
                         <Sidebar />
                         <main className="flex-1 min-w-0 bg-foreground/[0.015]">
                           <Suspense fallback={<RouteSkeleton />}>
-                            <Routes>
+                            <SentryRoutes>
                               <Route path="/" element={<Dashboard />} />
                               <Route path="/launchpad" element={<Launchpad />} />
                               <Route path="/customers/*" element={<Customers />} />
@@ -106,7 +109,7 @@ export default function App() {
                               <Route path="/email-templates" element={<EmailTemplates />} />
                               <Route path="/internal-tools" element={<InternalTools />} />
                               <Route path="*" element={<Navigate to="/" replace />} />
-                            </Routes>
+                            </SentryRoutes>
                           </Suspense>
                         </main>
                       </div>
@@ -114,7 +117,7 @@ export default function App() {
                   </AuthGuard>
                 }
               />
-            </Routes>
+            </SentryRoutes>
           </Router>
         </ExplainModeProvider>
       </ToastProvider>
