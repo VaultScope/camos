@@ -255,11 +255,12 @@ function BillingAutomations() {
       .then((data) => {
         if (!active) return;
         const byKey = new Map(data.map((s) => [s.key, s.value]));
-        const g = Number(byKey.get('grace_period_days'));
-        if (Number.isInteger(g) && g >= 1 && g <= 60) setGraceDays(g);
+        // Same rule as the billing job: only numbers/booleans count. Strings were written by the
+        // old page, which never affected billing, so the effective value is still the default.
+        const g = byKey.get('grace_period_days');
+        if (typeof g === 'number' && Number.isInteger(g) && g >= 1 && g <= 60) setGraceDays(g);
         const a = byKey.get('auto_suspend_enabled');
-        if (a === false || a === 'Disabled' || a === 'false') setAutoSuspend(false);
-        else if (a === true || a === 'Enabled' || a === 'true') setAutoSuspend(true);
+        if (typeof a === 'boolean') setAutoSuspend(a);
         setLoadState('ready');
       })
       .catch((e: unknown) => {

@@ -69,7 +69,7 @@ describe('BillingRouter', () => {
     mockUseApi.mockReturnValue({ data: null, loading: false, error: null, refetch: vi.fn() });
     mockApi.get.mockResolvedValueOnce([
       { key: 'grace_period_days', value: 14 },
-      { key: 'auto_suspend_enabled', value: 'Enabled' },
+      { key: 'auto_suspend_enabled', value: true },
     ]);
     mockApi.put.mockResolvedValueOnce({});
     const BillingRouter = (await import('./BillingRouter')).default;
@@ -83,5 +83,18 @@ describe('BillingRouter', () => {
         { key: 'auto_suspend_enabled', value: false },
       ]),
     );
+  });
+
+  it('shows the effective defaults when only legacy string values are stored', async () => {
+    mockUseApi.mockReturnValue({ data: null, loading: false, error: null, refetch: vi.fn() });
+    mockApi.get.mockResolvedValueOnce([
+      { key: 'grace_period_days', value: '3' },
+      { key: 'auto_suspend_enabled', value: 'Disabled' },
+    ]);
+    const BillingRouter = (await import('./BillingRouter')).default;
+    render(<MemoryRouter initialEntries={['/automations']}><BillingRouter /></MemoryRouter>);
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Save Changes' }) as HTMLButtonElement).disabled).toBe(false));
+    expect((screen.getByLabelText(/Grace period/) as HTMLSelectElement).value).toBe('7');
+    expect((screen.getByLabelText(/Suspend services/) as HTMLSelectElement).value).toBe('on');
   });
 });
