@@ -5,6 +5,7 @@ import { MobileNavProvider, Sidebar } from './components/Layout';
 import { AuthGuard } from './components/AuthGuard';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './components/Toast';
+import { DialogProvider } from './components/Confirm';
 import { ExplainModeProvider } from './components/HelpTooltip';
 import { routeLoaders } from './lib/routePrefetch';
 
@@ -30,6 +31,7 @@ const Reports = lazy(routeLoaders.reports);
 const EmailTemplates = lazy(routeLoaders.emailTemplates);
 const InternalTools = lazy(routeLoaders.internalTools);
 const Providers = lazy(routeLoaders.providers);
+const Webhooks = lazy(routeLoaders.webhooks);
 const BlogList = lazy(routeLoaders.blogList);
 const BlogEdit = lazy(routeLoaders.blogEdit);
 
@@ -67,6 +69,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ToastProvider>
+      <DialogProvider>
         <ExplainModeProvider>
           <Router>
             <SentryRoutes>
@@ -110,6 +113,7 @@ export default function App() {
                               <Route path="/email-templates" element={<EmailTemplates />} />
                               <Route path="/internal-tools" element={<InternalTools />} />
                               <Route path="/providers" element={<Providers />} />
+                              <Route path="/webhooks" element={<Webhooks />} />
                               <Route path="*" element={<Navigate to="/" replace />} />
                             </SentryRoutes>
                           </Suspense>
@@ -122,6 +126,7 @@ export default function App() {
             </SentryRoutes>
           </Router>
         </ExplainModeProvider>
+      </DialogProvider>
       </ToastProvider>
     </ErrorBoundary>
   );

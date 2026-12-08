@@ -26,7 +26,7 @@ describe('JobQueue', () => {
   it('renders search input', async () => {
     const JobQueue = (await import('./JobQueue')).default;
     render(<MemoryRouter><JobQueue /></MemoryRouter>);
-    expect(screen.getByPlaceholderText(/Search by Job ID/)).toBeDefined();
+    expect(screen.getByPlaceholderText(/Search by job ID/)).toBeDefined();
   });
 
   it('renders jobs after load', async () => {

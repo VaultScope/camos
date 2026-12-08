@@ -2,6 +2,7 @@ import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import { ToastProvider } from '../components/Toast';
+import { DialogProvider } from '../components/Confirm';
 
 export function renderWithProviders(
   ui: ReactElement,
@@ -9,7 +10,7 @@ export function renderWithProviders(
 ) {
   return render(
     <MemoryRouter initialEntries={[route]}>
-      <ToastProvider>{ui}</ToastProvider>
+      <ToastProvider><DialogProvider>{ui}</DialogProvider></ToastProvider>
     </MemoryRouter>
   );
 }

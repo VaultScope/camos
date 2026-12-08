@@ -31,6 +31,7 @@ import {
   Moon,
   Keyboard,
   Cloud,
+  Webhook,
 } from 'lucide-react';
 import { getStoredClaims, logout, hasPermission, isAuthenticated, permissionSatisfies, syncStoredPermissions } from '../lib/auth';
 import { api } from '../lib/api';
@@ -341,6 +342,7 @@ export function Sidebar() {
         { name: 'Email Templates', path: '/email-templates', icon: MailOpen, permission: 'templates.manage' },
         { name: 'Email Logs', path: '/email-logs', icon: Mail, permission: 'email_logs.view' },
         { name: 'Activity Log', path: '/activity', icon: History, permission: 'activity.view' },
+        { name: 'Webhooks', path: '/webhooks', icon: Webhook, permission: 'webhooks.view' },
         { name: 'Settings', path: '/settings', icon: Settings, permission: 'settings.manage' },
       ],
     },

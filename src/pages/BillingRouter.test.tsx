@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -34,6 +34,8 @@ vi.mock('recharts', () => ({
 }));
 
 import { useApi } from '../lib/hooks';
+import { api } from '../lib/api';
+const mockApi = vi.mocked(api);
 const mockUseApi = vi.mocked(useApi);
 
 describe('BillingRouter', () => {
@@ -49,5 +51,37 @@ describe('BillingRouter', () => {
     const BillingRouter = (await import('./BillingRouter')).default;
     render(<MemoryRouter initialEntries={['/automations']}><BillingRouter /></MemoryRouter>);
     expect(screen.getByText(/Billing Automations/)).toBeDefined();
+  });
+
+  it('disables saving automations when the current settings fail to load', async () => {
+    mockUseApi.mockReturnValue({ data: null, loading: false, error: null, refetch: vi.fn() });
+    mockApi.get.mockRejectedValueOnce(new Error('HTTP 500'));
+    const BillingRouter = (await import('./BillingRouter')).default;
+    render(<MemoryRouter initialEntries={['/automations']}><BillingRouter /></MemoryRouter>);
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringContaining('HTTP 500'));
+    const save = screen.getByRole('button', { name: 'Save Changes' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.click(save);
+    expect(mockApi.put).not.toHaveBeenCalled();
+  });
+
+  it('saves the loaded grace period and auto-suspend values', async () => {
+    mockUseApi.mockReturnValue({ data: null, loading: false, error: null, refetch: vi.fn() });
+    mockApi.get.mockResolvedValueOnce([
+      { key: 'grace_period_days', value: 14 },
+      { key: 'auto_suspend_enabled', value: 'Enabled' },
+    ]);
+    mockApi.put.mockResolvedValueOnce({});
+    const BillingRouter = (await import('./BillingRouter')).default;
+    render(<MemoryRouter initialEntries={['/automations']}><BillingRouter /></MemoryRouter>);
+    await waitFor(() => expect((screen.getByLabelText(/Grace period/) as HTMLSelectElement).value).toBe('14'));
+    fireEvent.change(screen.getByLabelText(/Suspend services/), { target: { value: 'off' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() =>
+      expect(mockApi.put).toHaveBeenCalledWith('/admin/settings', [
+        { key: 'grace_period_days', value: 14 },
+        { key: 'auto_suspend_enabled', value: false },
+      ]),
+    );
   });
 });

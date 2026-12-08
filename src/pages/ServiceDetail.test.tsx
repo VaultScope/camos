@@ -74,7 +74,10 @@ describe('ServiceDetail', () => {
   });
 
   it('validates IPMI web_url, opens with noopener,noreferrer, and clears IPMI credentials on close', async () => {
-    mockUseApi.mockReturnValue({ data: mockService, loading: false, error: null, refetch: vi.fn() });
+    mockUseApi.mockImplementation(((path: string | null) =>
+      path?.startsWith('/admin/products/')
+        ? { data: { id: 'p1', name: 'NL Dedicated', category: 'dedicated', provider: 'reliablesite' }, loading: false, error: null, refetch: vi.fn() }
+        : { data: mockService, loading: false, error: null, refetch: vi.fn() }) as typeof useApi);
     mockApi.post
       .mockResolvedValueOnce({
         ipmi_host: '10.0.0.5',

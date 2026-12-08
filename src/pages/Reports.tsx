@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Page } from '../components/Layout';
-import { Download, TrendingUp, Users, Server } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Download, TrendingUp, Users, Server, ArrowRight } from 'lucide-react';
 import { useApi } from '../lib/hooks';
 import { API_BASE } from '../lib/api';
 import { useToast } from '../components/Toast';
@@ -10,8 +11,14 @@ interface DashboardStats {
   total_customers: number;
   open_tickets: number;
   pending_jobs: number;
-  mrr: number;
+  mrr: number | string;
 }
+
+const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+const formatMrr = (v: number | string | undefined) => {
+  const n = typeof v === 'number' ? v : Number.parseFloat(String(v ?? ''));
+  return eur.format(Number.isFinite(n) ? n : 0);
+};
 
 export default function Reports() {
   const { data: stats, loading } = useApi<DashboardStats>('/admin/dashboard/stats');
@@ -60,7 +67,7 @@ export default function Reports() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <div className="rounded-2xl border border-border p-5 bg-card shadow-xs">
           <div className="text-xs text-muted-foreground uppercase tracking-wider mb-2">Current MRR</div>
-          <div className="text-2xl font-light tabular-nums">{loading ? '—' : `€${(stats?.mrr ?? 0).toLocaleString()}`}</div>
+          <div className="text-2xl font-light tabular-nums">{loading ? '—' : formatMrr(stats?.mrr)}</div>
           <div className="text-xs text-muted-foreground mt-1">monthly recurring</div>
         </div>
         <div className="rounded-2xl border border-border p-5 bg-card shadow-xs">
@@ -84,30 +91,24 @@ export default function Reports() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 mb-6">
-        <div className="rounded-2xl border border-border p-5 bg-card shadow-xs">
-          <h3 className="text-sm font-medium mb-4 flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-muted-foreground" /> Revenue Over Time
-          </h3>
-          <div className="h-48 flex items-center justify-center text-sm text-muted-foreground rounded-xl bg-foreground/[0.02] border border-dashed border-border px-4 text-center">
-            Revenue charts will populate as billing data accumulates.
+      <Link
+        to="/billing/insights"
+        className="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-border p-5 bg-card shadow-xs hover:bg-foreground/[0.03] transition-colors"
+      >
+        <div className="flex items-center gap-3">
+          <TrendingUp className="w-4 h-4 text-muted-foreground" />
+          <div>
+            <div className="text-sm font-medium">Revenue charts</div>
+            <div className="text-xs text-muted-foreground">Revenue by month, top clients and top products are in Billing → Insights.</div>
           </div>
         </div>
-
-        <div className="rounded-2xl border border-border p-5 bg-card shadow-xs">
-          <h3 className="text-sm font-medium mb-4 flex items-center gap-2">
-            <Users className="w-4 h-4 text-muted-foreground" /> Customer Growth
-          </h3>
-          <div className="h-48 flex items-center justify-center text-sm text-muted-foreground rounded-xl bg-foreground/[0.02] border border-dashed border-border px-4 text-center">
-            Growth metrics will populate as customer data accumulates.
-          </div>
-        </div>
-      </div>
+        <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0" />
+      </Link>
 
       <div className="rounded-2xl border border-border p-5 bg-card shadow-xs">
         <h3 className="text-sm font-medium mb-1.5">Data Exports</h3>
         <p className="text-xs text-muted-foreground mb-4">Download CSV files for accounting, analytics, or migration.</p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
           <button
             onClick={() => handleExport('invoices')}
             disabled={downloading === 'invoices'}
@@ -115,18 +116,12 @@ export default function Reports() {
           >
             <Download className="w-4 h-4" /> {downloading === 'invoices' ? 'Exporting...' : 'Invoices'}
           </button>
-          <button className="flex items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-3 text-sm hover:bg-foreground/5 transition-colors cursor-not-allowed opacity-50" disabled>
-            <Download className="w-4 h-4" /> Revenue
-          </button>
           <button
             onClick={() => handleExport('customers')}
             disabled={downloading === 'customers'}
             className="flex items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-3 text-sm hover:bg-foreground/5 transition-colors cursor-pointer disabled:opacity-50"
           >
             <Download className="w-4 h-4" /> {downloading === 'customers' ? 'Exporting...' : 'Customers'}
-          </button>
-          <button className="flex items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-3 text-sm hover:bg-foreground/5 transition-colors cursor-not-allowed opacity-50" disabled>
-            <Download className="w-4 h-4" /> Services
           </button>
         </div>
       </div>

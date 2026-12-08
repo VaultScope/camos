@@ -394,3 +394,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Chart series colors (single-hue blue; dark step selected for the dark surface). */
+:root {
+  --viz-series-1: #257de0;
+  --viz-grid: oklch(0.91 0 0);
+}
+.dark {
+  --viz-series-1: #338ced;
+  --viz-grid: oklch(1 0 0 / 9%);
+}

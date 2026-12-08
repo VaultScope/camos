@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { Page } from '../components/Layout';
 import { Save, Send } from 'lucide-react';
 import { api } from '../lib/api';
@@ -39,6 +40,7 @@ const sectionCls = 'rounded-2xl border border-border bg-card shadow-xs p-5 sm:p-
 export default function Settings() {
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [configuredSecrets, setConfiguredSecrets] = useState<Record<string, boolean>>({});
   const [dirtySecrets, setDirtySecrets] = useState<Record<string, boolean>>({});
   const toast = useToast();
@@ -94,9 +96,6 @@ export default function Settings() {
     privacyUrl: '',
     imprintUrl: '',
     refundUrl: '',
-    gracePeriodDays: 3,
-    autoSuspendEnabled: true,
-    autoTerminateDays: 14,
     lowStockThreshold: 3,
     sessionTimeout: 60,
     maxLoginAttempts: 5,
@@ -168,12 +167,15 @@ export default function Settings() {
       setDirtySecrets({});
       setSettings((prev) => ({ ...prev, ...mapped }));
       setLoading(false);
-    }).catch(() => {
+    }).catch((e: unknown) => {
+      setLoadError(e instanceof Error ? e.message : 'Unknown error');
       setLoading(false);
     });
   }, []);
 
   const handleSave = () => {
+    // Never save defaults over real values when the current settings failed to load.
+    if (loadError) return;
     const updatedSecretKeys: string[] = [];
     const entries = Object.entries(settings)
       .filter(([key, value]) => {
@@ -241,11 +243,18 @@ export default function Settings() {
           <p className="text-sm text-muted-foreground">System-wide configuration for CAMOS and VaultScope.</p>
           <button
             onClick={handleSave}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm bg-foreground text-background font-medium hover:bg-foreground/90 transition-colors cursor-pointer shrink-0"
+            disabled={Boolean(loadError)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm bg-foreground text-background font-medium hover:bg-foreground/90 transition-colors cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Save className="w-4 h-4" /> {saved ? 'Saved' : 'Save Changes'}
           </button>
         </div>
+        {loadError && (
+          <div role="alert" className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400 flex items-center justify-between gap-3">
+            <span>Could not load the current settings ({loadError}). Saving is disabled so defaults never overwrite real values.</span>
+            <button type="button" className="text-xs underline cursor-pointer shrink-0" onClick={() => window.location.reload()}>Reload</button>
+          </div>
+        )}
 
         <div className="space-y-6">
           {/* Company */}
@@ -649,15 +658,9 @@ export default function Settings() {
           <section className={sectionCls}>
             <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-4">Automation & Thresholds</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground uppercase mb-1.5">Grace Period (Days)</label>
-                <input type="number" value={settings.gracePeriodDays} onChange={e => update('gracePeriodDays', parseInt(e.target.value) || 0)} className={inputCls} />
-                <p className="text-[10px] text-muted-foreground mt-1">Days after due date before auto-suspend</p>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground uppercase mb-1.5">Auto-Terminate (Days)</label>
-                <input type="number" value={settings.autoTerminateDays} onChange={e => update('autoTerminateDays', parseInt(e.target.value) || 0)} className={inputCls} />
-                <p className="text-[10px] text-muted-foreground mt-1">Days after suspension before deletion</p>
+              <div className="sm:col-span-2 rounded-xl border border-border bg-foreground/[0.02] px-3.5 py-3 text-xs text-muted-foreground">
+                Grace period and auto-suspend for unpaid invoices live in{' '}
+                <Link to="/billing/automations" className="text-foreground underline underline-offset-2">Billing → Automations</Link>.
               </div>
               <div>
                 <label className="block text-xs font-medium text-muted-foreground uppercase mb-1.5">Low Stock Alert Threshold</label>

@@ -4,8 +4,12 @@ import { Plus, Edit, Trash2, ArrowLeft, Save, Star, CheckCircle, XCircle, Loader
 import { useApi } from '../lib/hooks';
 import { api } from '../lib/api';
 import type { Mailbox } from '../lib/types';
+import { useDialog } from '../components/dialogContext';
+import { useToast } from '../components/Toast';
 
 export default function Mailboxes() {
+  const toast = useToast();
+  const dialog = useDialog();
   const { data: mailboxes, loading, error, refetch } = useApi<Mailbox[]>('/admin/mailboxes');
   const [editing, setEditing] = useState<Partial<Mailbox> | null>(null);
   const [testState, setTestState] = useState<'idle' | 'testing' | 'success' | 'error'>('idle');
@@ -61,14 +65,14 @@ export default function Mailboxes() {
       setEditing(null);
       setTestState('idle');
     } catch (e: any) {
-      alert(e.message || 'Failed to save mailbox');
+      toast.error(e.message || 'Failed to save mailbox');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this mailbox?')) return;
+    if (!(await dialog.confirm({ title: 'Delete this mailbox?', message: 'Emails using it stop sending until another mailbox is set.', confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.delete(`/admin/mailboxes/${id}`);
       refetch();

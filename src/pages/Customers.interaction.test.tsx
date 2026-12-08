@@ -211,7 +211,7 @@ describe('Customers interaction tests', () => {
       const suspendBtn = screen.getByRole('button', { name: /Suspend Account/ });
       await user.click(suspendBtn);
 
-      expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('suspend'));
+      expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/suspend/i));
       expect(mockApi.put).toHaveBeenCalledWith('/admin/customers/c1', { status: 'suspended' });
     });
 

@@ -3,8 +3,12 @@ import { Page } from '../components/Layout';
 import { Plus, Settings, Trash2, Edit2, X, GripVertical, Check } from 'lucide-react';
 import { useApi } from '../lib/hooks';
 import { api } from '../lib/api';
+import { useDialog } from '../components/dialogContext';
+import { useToast } from '../components/Toast';
 
 export default function ServiceForms() {
+  const toast = useToast();
+  const dialog = useDialog();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
 
@@ -76,17 +80,18 @@ export default function ServiceForms() {
       refetch();
     } catch (err: any) {
       console.error(err);
-      alert('Error: ' + JSON.stringify(err.message || err));
+      toast.error(err?.message || 'Could not save the form.');
     }
   };
 
   const handleDeleteForm = async (id: string) => {
+    if (!(await dialog.confirm({ title: 'Delete this service form?', message: 'Products using it no longer ask customers these questions.', confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.delete(`/admin/service-forms/${id}`);
       refetch();
     } catch (err) {
       console.error(err);
-      alert('Failed to delete service form');
+      toast.error('Failed to delete service form');
     }
   };
 

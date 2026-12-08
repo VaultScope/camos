@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Page } from '../components/Layout';
-import { Play, RotateCcw, XCircle, Search, Filter, ChevronDown, Layers } from 'lucide-react';
+import { RotateCcw, XCircle, Search, Filter, ChevronDown, Layers } from 'lucide-react';
 import { useApi } from '../lib/hooks';
 import { api } from '../lib/api';
 import { useToast } from '../components/Toast';
+import { ConfirmModal } from '../components/Modal';
 import { HelpTooltip } from '../components/HelpTooltip';
 import type { Job } from '../lib/types';
 
@@ -15,7 +16,10 @@ export default function JobQueue() {
 
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
 
-  const { data: jobs, refetch } = useApi<Job[]>('/admin/jobs');
+  const { data: jobs, loading, error, refetch } = useApi<Job[]>('/admin/jobs');
+  const [cancelId, setCancelId] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const apiOptions = useMemo(() => [...new Set((jobs || []).map(j => j.target_api).filter(Boolean))].sort(), [jobs]);
 
   const handleRetry = async (jobId: string) => {
     try {
@@ -30,8 +34,12 @@ export default function JobQueue() {
     }
   };
 
-  const handleCancel = async (jobId: string) => {
-    if (!confirm('Are you sure you want to cancel this provisioning job?')) return;
+  const handleCancel = (jobId: string) => setCancelId(jobId);
+
+  const confirmCancel = async () => {
+    const jobId = cancelId;
+    if (!jobId) return;
+    setCancelling(true);
     try {
       await api.post(`/admin/jobs/${jobId}/cancel`);
       toast.success('Job cancelled');
@@ -41,6 +49,9 @@ export default function JobQueue() {
       }
     } catch (err: any) {
       toast.error(err?.message || 'Failed to cancel job');
+    } finally {
+      setCancelling(false);
+      setCancelId(null);
     }
   };
 
@@ -49,7 +60,7 @@ export default function JobQueue() {
       j.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
       j.task.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesStatus = filterStatus === 'all' || j.status.toLowerCase() === filterStatus.toLowerCase();
-    const matchesApi = filterApi === 'all' || j.target_api.toLowerCase().includes(filterApi.toLowerCase());
+    const matchesApi = filterApi === 'all' || j.target_api === filterApi;
 
     return matchesSearch && matchesStatus && matchesApi;
   });
@@ -57,10 +68,7 @@ export default function JobQueue() {
   return (
     <Page title="Provisioning & Automation Queue" requiredPermission="jobs.view">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 border-b border-border pb-5">
-        <p className="text-sm text-muted-foreground">Real-time log of upstream API calls (Hetzner, OVH, Mailcow, Listmonk).</p>
-        <button className="inline-flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-2 text-sm hover:bg-foreground/5 transition-colors cursor-pointer shrink-0">
-          <Play className="w-4 h-4" /> Pause Queue
-        </button>
+        <p className="text-sm text-muted-foreground">Provisioning and lifecycle jobs sent to provider APIs, newest first.</p>
       </div>
 
       <div className="flex flex-col lg:flex-row gap-3 mb-6 bg-card border border-border rounded-2xl p-3 shadow-xs">
@@ -68,7 +76,7 @@ export default function JobQueue() {
           <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            placeholder="Search by Job ID, Task Description, or Customer..."
+            placeholder="Search by job ID or task..." aria-label="Search jobs"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             className="w-full rounded-xl bg-background border border-border pl-10 pr-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50"
@@ -83,9 +91,11 @@ export default function JobQueue() {
               className="w-full sm:w-auto rounded-xl bg-background border border-border pl-9 pr-8 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50 appearance-none cursor-pointer"
             >
               <option value="all">Any Status</option>
-              <option value="completed">Completed</option>
+              <option value="queued">Queued</option>
               <option value="in_progress">In Progress</option>
+              <option value="completed">Completed</option>
               <option value="failed">Failed</option>
+              <option value="cancelled">Cancelled</option>
             </select>
             <ChevronDown className="w-3.5 h-3.5 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
@@ -97,15 +107,34 @@ export default function JobQueue() {
               className="w-full sm:w-auto rounded-xl bg-background border border-border pl-9 pr-8 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50 appearance-none cursor-pointer"
             >
               <option value="all">Any Target API</option>
-              <option value="hetzner">Hetzner (Cloud/Robot)</option>
-              <option value="ovh">OVH</option>
-              <option value="mailcow">Mailcow</option>
-              <option value="listmonk">Listmonk</option>
+              {apiOptions.map(a => (
+                <option key={a} value={a}>{a}</option>
+              ))}
             </select>
             <ChevronDown className="w-3.5 h-3.5 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
       </div>
+
+      {error && (
+        <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400 flex items-center justify-between gap-3">
+          <span>Could not load jobs: {error}</span>
+          <button type="button" onClick={refetch} className="text-xs underline cursor-pointer">Retry</button>
+        </div>
+      )}
+      {loading && !jobs && <div className="p-8 text-center text-sm text-muted-foreground">Loading jobs...</div>}
+
+      <ConfirmModal
+        open={cancelId !== null}
+        onClose={() => setCancelId(null)}
+        onConfirm={confirmCancel}
+        busy={cancelling}
+        danger
+        title="Cancel this job?"
+        confirmLabel="Cancel job"
+      >
+        <p>The job stops and will not be retried. The service may stay half-provisioned until you retry or clean it up.</p>
+      </ConfirmModal>
 
       <div className="rounded-2xl border border-border bg-card shadow-xs overflow-hidden">
         <div className="overflow-x-auto">

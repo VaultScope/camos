@@ -5,10 +5,12 @@ import { useApi } from '../lib/hooks';
 import { api } from '../lib/api';
 import { useToast } from '../components/Toast';
 import type { Coupon } from '../lib/types';
+import { useDialog } from '../components/dialogContext';
 
 export default function CouponsPage() {
   const { data: coupons, loading, error, refetch } = useApi<Coupon[]>('/admin/coupons');
   const toast = useToast();
+  const dialog = useDialog();
   const [showModal, setShowModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -76,7 +78,7 @@ export default function CouponsPage() {
   };
 
   const handleDelete = async (id: string, code: string) => {
-    if (!confirm(`Delete coupon "${code}"?`)) return;
+    if (!(await dialog.confirm({ title: `Delete coupon "${code}"?`, confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.delete(`/admin/coupons/${id}`);
       refetch();

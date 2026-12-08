@@ -9,6 +9,7 @@ import { getStoredClaims, hasPermission, syncStoredPermissions } from '../lib/au
 import { isSafeContentUrl } from '../lib/url';
 import { useToast } from '../components/Toast';
 import type { Staff, Role, Customer } from '../lib/types';
+import { useDialog } from '../components/dialogContext';
 
 interface StaffWithRole extends Staff {
   role_name: string;
@@ -254,6 +255,7 @@ function StaffMembers() {
   const { data: roles } = useApi<Role[]>('/admin/staff/roles');
   const { data: customers } = useApi<Customer[]>('/admin/customers');
   const toast = useToast();
+  const dialog = useDialog();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
@@ -385,7 +387,7 @@ function StaffMembers() {
       toast.error("Cannot delete the root user.");
       return;
     }
-    if (!confirm(`Delete user "${name}"?`)) return;
+    if (!(await dialog.confirm({ title: `Delete staff user "${name}"?`, message: 'They lose access to CAMOS immediately.', confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.delete(`/admin/staff/${id}`);
       refetch();
@@ -606,6 +608,7 @@ function StaffRbac() {
   const [searchRole, setSearchRole] = useState('');
   const { data: roles, loading, error, refetch } = useApi<Role[]>('/admin/staff/roles');
   const toast = useToast();
+  const dialog = useDialog();
 
   const items = roles || [];
   const claims = getStoredClaims();
@@ -635,7 +638,7 @@ function StaffRbac() {
     Products: ['products.view', 'products.manage', 'products.create', 'products.edit', 'products.delete', 'forms.manage'],
     Tickets: ['tickets.view', 'tickets.manage', 'tickets.create', 'tickets.reply', 'departments.manage'],
     Blog: ['blog.view', 'blog.manage', 'blog.create', 'blog.edit', 'blog.delete'],
-    System: ['settings.manage', 'templates.manage', 'mail.manage', 'email_logs.view', 'email_logs.manage', 'activity.view', 'reports.view', 'notifications.view', 'notifications.manage', 'internal_tools.view', 'internal_tools.manage']
+    System: ['settings.manage', 'templates.manage', 'mail.manage', 'email_logs.view', 'email_logs.manage', 'activity.view', 'reports.view', 'notifications.view', 'notifications.manage', 'internal_tools.view', 'internal_tools.manage', 'webhooks.view', 'webhooks.manage']
   };
 
   const ROLE_TEMPLATES: Record<string, string[]> = {
@@ -720,7 +723,7 @@ function StaffRbac() {
   };
 
   const handleDeleteRole = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this role?')) return;
+    if (!(await dialog.confirm({ title: 'Delete this role?', message: 'Staff with this role lose its permissions.', confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.delete(`/admin/staff/roles/${id}`);
       refetch();

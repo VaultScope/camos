@@ -14,6 +14,8 @@ import { Page } from '../../components/Layout';
 import { api } from '../../lib/api';
 import { hasPermission } from '../../lib/auth';
 import { isSafeContentUrl } from '../../lib/url';
+import { useDialog } from '../../components/dialogContext';
+import { useToast } from '../../components/Toast';
 
 interface BlogPostItem {
   id: string;
@@ -33,6 +35,8 @@ interface BlogPostItem {
 }
 
 export default function BlogList() {
+  const toast = useToast();
+  const dialog = useDialog();
   const [posts, setPosts] = useState<BlogPostItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -56,12 +60,12 @@ export default function BlogList() {
 
   const deletePost = async (id: string, title: string) => {
     if (!canDelete) return;
-    if (!window.confirm(`Are you sure you want to delete "${title}"? This cannot be undone.`)) return;
+    if (!(await dialog.confirm({ title: `Delete "${title}"?`, message: 'The post is removed permanently.', confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.delete(`/admin/blog/${encodeURIComponent(id)}`);
       setPosts(prev => prev.filter(p => p.id !== id));
     } catch (err: any) {
-      alert(err?.message || 'Error deleting post');
+      toast.error(err?.message || 'Error deleting post');
     }
   };
 

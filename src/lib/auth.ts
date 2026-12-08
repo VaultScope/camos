@@ -69,6 +69,10 @@ export function permissionSatisfies(heldPermissions: string[], requiredPerm: str
       return has('tickets.manage');
     case 'forms.manage':
       return has('products.manage');
+    case 'webhooks.view':
+      return has('settings.manage') || has('settings.view');
+    case 'webhooks.manage':
+      return has('settings.manage');
     case 'customers.impersonate':
       return has('customers.manage');
     case 'customers.delete':

@@ -7,6 +7,7 @@ import { api } from '../lib/api';
 import { hasPermission } from '../lib/auth';
 import { useToast } from '../components/Toast';
 import type { AppliedCost, ProviderOffer, ProviderStatus, ProviderSyncRun } from '../lib/types';
+import { useDialog } from '../components/dialogContext';
 
 const eur = (v: string | number | null | undefined) => {
   if (v === null || v === undefined || v === '') return '—';
@@ -54,6 +55,7 @@ function RunBadge({ run }: { run: ProviderSyncRun | null }) {
 
 export default function Providers() {
   const toast = useToast();
+  const dialog = useDialog();
   const canManage = hasPermission('products.manage');
   const { data: providers, loading, error, refetch } = useApi<ProviderStatus[]>('/admin/providers');
   const [selected, setSelected] = useState<string>('hetzner_cloud');
@@ -115,7 +117,7 @@ export default function Providers() {
   const applyCosts = async (offer: ProviderOffer) => {
     const ids = offer.linked_products.filter((p) => p.cost_drift).map((p) => p.id);
     if (ids.length === 0) return;
-    if (!confirm(`Set the cost of ${ids.length} product(s) to ${eur(offer.monthly_net)}? Retail prices stay unchanged.`)) return;
+    if (!(await dialog.confirm({ title: `Update cost of ${ids.length} product(s)?`, message: `Sets their cost to ${eur(offer.monthly_net)}. Retail prices stay unchanged.`, confirmLabel: 'Update cost' }))) return;
     setApplying(offer.offer_id);
     try {
       const res = await api.post<AppliedCost[]>(`/admin/providers/${selected}/apply-costs`, { product_ids: ids });

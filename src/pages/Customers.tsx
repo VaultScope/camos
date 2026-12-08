@@ -8,6 +8,7 @@ import { hasPermission } from '../lib/auth';
 import { useToast } from '../components/Toast';
 import { HelpTooltip } from '../components/HelpTooltip';
 import type { Customer, Service, Ticket, ActivityLog, Role, Invoice } from '../lib/types';
+import { useDialog } from '../components/dialogContext';
 
 const EU_COUNTRIES: Array<{ code: string; name: string }> = [
   { code: 'AT', name: 'Austria' },
@@ -69,6 +70,7 @@ function CustomerList() {
   const [filterStatus, setFilterStatus] = useState('all');
   const { data: customers, loading, error, refetch } = useApi<Customer[]>('/admin/customers');
   const toast = useToast();
+  const dialog = useDialog();
 
   const canCreate = hasPermission('customers.create');
   const canDelete = hasPermission('customers.delete');
@@ -143,7 +145,7 @@ function CustomerList() {
   };
 
   const handleDeleteCustomer = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to permanently delete customer account "${name}"? This action cannot be undone.`)) return;
+    if (!(await dialog.confirm({ title: 'Delete this customer account?', message: `${name} and all of their data are removed permanently.`, confirmLabel: 'Delete customer', danger: true, requireText: name }))) return;
     try {
       await api.delete(`/admin/customers/${id}`);
       toast.success('Customer account deleted successfully');
@@ -433,6 +435,24 @@ function CustomerDetail() {
   const { data: activity } = useApi<ActivityLog[]>(encodedId ? `/admin/activity?customer_id=${encodedId}` : '');
   const { data: roles } = useApi<Role[]>('/admin/staff/roles');
   const toast = useToast();
+  const dialog = useDialog();
+  const serviceAction = async (serviceId: string, serviceName: string, action: 'suspend' | 'reactivate' | 'terminate') => {
+    const ok = await dialog.confirm(
+      action === 'terminate'
+        ? { title: 'Terminate this service?', message: 'It is deleted at the provider together with its data. This cannot be undone.', confirmLabel: 'Terminate', danger: true, requireText: serviceName }
+        : action === 'suspend'
+          ? { title: 'Suspend this service?', message: 'The customer loses access until it is reactivated.', confirmLabel: 'Suspend', danger: true }
+          : { title: 'Reactivate this service?', confirmLabel: 'Reactivate' },
+    );
+    if (!ok) return;
+    try {
+      await api.post(`/admin/services/${encodeURIComponent(serviceId)}/${action}`);
+      toast.success(action === 'terminate' ? 'Service terminated.' : action === 'suspend' ? 'Service suspended.' : 'Service reactivated.');
+      refetch();
+    } catch (e: any) {
+      toast.error(e?.message || `Could not ${action} the service.`);
+    }
+  };
   const [activeTab, setActiveTab] = useState<'services' | 'invoices' | 'tickets' | 'activity'>('services');
   const [notes, setNotes] = useState('');
   const [notesSaved, setNotesSaved] = useState(false);
@@ -537,7 +557,7 @@ function CustomerDetail() {
   };
 
   const handleDeleteCustomerInvoice = async (inv: Invoice) => {
-    if (!confirm(`Delete invoice ${inv.invoice_number} (${inv.status})? This action cannot be undone.`)) return;
+    if (!(await dialog.confirm({ title: `Delete invoice ${inv.invoice_number}?`, message: `Status: ${inv.status}. This cannot be undone.`, confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.delete(`/admin/invoices/${inv.id}`);
       toast.success(`Invoice ${inv.invoice_number} deleted`);
@@ -565,7 +585,7 @@ function CustomerDetail() {
 
   const handleMarkVerified = async () => {
     if (!customer || verifyingEmail) return;
-    if (!confirm(`Mark ${customer.name}'s email as verified manually?`)) return;
+    if (!(await dialog.confirm({ title: 'Mark email as verified?', message: `Only do this if you confirmed ${customer.email} belongs to ${customer.name}.`, confirmLabel: 'Mark verified' }))) return;
     setVerifyingEmail(true);
     try {
       await api.post(`/admin/customers/${customer.id}/verify`);
@@ -615,7 +635,7 @@ function CustomerDetail() {
 
   const handleDeleteCustomer = async () => {
     if (!customer || deletingCustomer) return;
-    if (!confirm(`Are you absolutely sure you want to permanently delete customer account "${customer.name}" (${customer.email})? This action cannot be undone.`)) return;
+    if (!(await dialog.confirm({ title: 'Delete this customer account?', message: `${customer.name} (${customer.email}) and all of their data are removed permanently.`, confirmLabel: 'Delete customer', danger: true, requireText: customer.email }))) return;
     setDeletingCustomer(true);
     try {
       await api.delete(`/admin/customers/${customer.id}`);
@@ -670,7 +690,7 @@ function CustomerDetail() {
   const handleStatusChange = async (newStatus: 'active' | 'suspended') => {
     if (!customer || updating || !encodedId) return;
     const action = newStatus === 'suspended' ? 'suspend' : 'reactivate';
-    if (!confirm(`Are you sure you want to ${action} this customer?`)) return;
+    if (!(await dialog.confirm({ title: `${action === 'suspend' ? 'Suspend' : 'Reactivate'} this customer?`, confirmLabel: action === 'suspend' ? 'Suspend' : 'Reactivate', danger: action === 'suspend' }))) return;
 
     setUpdating(true);
     try {
@@ -982,13 +1002,13 @@ function CustomerDetail() {
                   <div className="text-muted-foreground font-mono text-xs">{s.next_due?.split('T')[0] || '-'}</div>
                   <div className="flex justify-end gap-1.5 flex-wrap">
                     {canSuspendServices && s.status !== 'suspended' && s.status !== 'terminated' && (
-                      <button onClick={() => { if(confirm('Force suspend this service?')) api.post(`/admin/services/${encodeURIComponent(s.id)}/suspend`).then(refetch) }} className="text-[10px] px-2 py-1 rounded-lg border border-yellow-500/30 text-yellow-500 hover:bg-yellow-500/10 uppercase cursor-pointer" title="Force Suspend">Suspend</button>
+                      <button onClick={() => void serviceAction(s.id, s.name, 'suspend')} className="text-[10px] px-2 py-1 rounded-lg border border-yellow-500/30 text-yellow-500 hover:bg-yellow-500/10 uppercase cursor-pointer" title="Force Suspend">Suspend</button>
                     )}
                     {canSuspendServices && s.status === 'suspended' && (
-                      <button onClick={() => { if(confirm('Force reactivate this service?')) api.post(`/admin/services/${encodeURIComponent(s.id)}/reactivate`).then(refetch) }} className="text-[10px] px-2 py-1 rounded-lg border border-green-500/30 text-green-500 hover:bg-green-500/10 uppercase cursor-pointer" title="Force Reactivate">Unsuspend</button>
+                      <button onClick={() => void serviceAction(s.id, s.name, 'reactivate')} className="text-[10px] px-2 py-1 rounded-lg border border-green-500/30 text-green-500 hover:bg-green-500/10 uppercase cursor-pointer" title="Force Reactivate">Unsuspend</button>
                     )}
                     {canTerminateServices && s.status !== 'terminated' && (
-                      <button onClick={() => { if(confirm('Force TERMINATE this service? Data will be lost!')) api.post(`/admin/services/${encodeURIComponent(s.id)}/terminate`).then(refetch) }} className="text-[10px] px-2 py-1 rounded-lg border border-red-500/30 text-red-500 hover:bg-red-500/10 uppercase cursor-pointer" title="Force Terminate">Terminate</button>
+                      <button onClick={() => void serviceAction(s.id, s.name, 'terminate')} className="text-[10px] px-2 py-1 rounded-lg border border-red-500/30 text-red-500 hover:bg-red-500/10 uppercase cursor-pointer" title="Force Terminate">Terminate</button>
                     )}
                   </div>
                 </div>

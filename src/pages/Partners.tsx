@@ -24,6 +24,7 @@ import { api } from '../lib/api';
 import { useToast } from '../components/Toast';
 import { PartnerCampaignModal, type PartnerFormState } from '../components/PartnerCampaignModal';
 import type { PartnerWithProduct, Product } from '../lib/types';
+import { useDialog } from '../components/dialogContext';
 
 export default function Partners() {
   const { data: partners, loading, refetch } = useApi<PartnerWithProduct[]>('/admin/partners');
@@ -31,6 +32,7 @@ export default function Partners() {
   const { data: pelicanStatus } = useApi<{ eggs?: Array<{ id: number; uuid: string; name: string }> }>('/admin/ocd/pelican/status');
   const { data: ocdTemplates } = useApi<Array<{ slug: string; name: string }>>('/admin/ocd/templates');
   const toast = useToast();
+  const dialog = useDialog();
 
   const [showModal, setShowModal] = useState(false);
   const [editingPartner, setEditingPartner] = useState<PartnerWithProduct | null>(null);
@@ -298,7 +300,7 @@ export default function Partners() {
   };
 
   const handleDelete = async (partner: PartnerWithProduct) => {
-    if (!confirm(`Are you sure you want to delete partner "${partner.name}"?`)) return;
+    if (!(await dialog.confirm({ title: `Delete partner "${partner.name}"?`, confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.delete(`/admin/partners/${partner.id}`);
       toast.success(`Partner "${partner.name}" deleted.`);

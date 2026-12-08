@@ -10,6 +10,7 @@ import { useApi } from '../lib/hooks';
 import { useToast } from '../components/Toast';
 import { HelpTooltip } from '../components/HelpTooltip';
 import type { Product, ProviderPreset } from '../lib/types';
+import { useDialog } from '../components/dialogContext';
 
 // ==========================================
 // Preset Definitions & Specifications Helpers
@@ -1670,6 +1671,7 @@ function ProductsList() {
   const { data: products, loading, error, refetch } = useApi<Product[]>('/admin/products');
   const { data: serviceForms } = useApi<any[]>('/admin/service-forms');
   const toast = useToast();
+  const dialog = useDialog();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editPlan, setEditPlan] = useState<(ProductFormData & { id: string }) | null>(null);
   const [saving, setSaving] = useState(false);
@@ -1732,7 +1734,7 @@ function ProductsList() {
   };
 
   const handleDeleteProduct = async (productId: string, productName: string) => {
-    if (!confirm(`Are you sure you want to permanently delete "${productName}"? This action cannot be undone.`)) return;
+    if (!(await dialog.confirm({ title: `Delete "${productName}"?`, message: 'The product is removed permanently. Existing services keep running.', confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.delete(`/admin/products/${productId}`);
       toast.success(`Product "${productName}" deleted successfully`);
@@ -2181,6 +2183,7 @@ interface OcdTemplateRow {
 function OcdAppStoreManager() {
   const { data: templates, loading, refetch } = useApi<OcdTemplateRow[]>('/admin/ocd/templates');
   const toast = useToast();
+  const dialog = useDialog();
   const [showAdd, setShowAdd] = useState(false);
   const [saving, setSaving] = useState(false);
   const [verdict, setVerdict] = useState<any>(null);
@@ -2239,7 +2242,7 @@ function OcdAppStoreManager() {
   };
 
   const handleDeleteTemplate = async (id: string, name: string) => {
-    if (!confirm(`Delete OCD App Store template "${name}"?`)) return;
+    if (!(await dialog.confirm({ title: `Delete app template "${name}"?`, confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.delete(`/admin/ocd/templates/${id}`);
       toast.success(`Template "${name}" removed`);

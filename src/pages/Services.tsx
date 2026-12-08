@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Routes, Route, Link } from 'react-router-dom';
 import { Page } from '../components/Layout';
-import { Plus, Power, Server, Calendar } from 'lucide-react';
+import { Plus, Server, Calendar } from 'lucide-react';
 import { useApi } from '../lib/hooks';
 import type { Service } from '../lib/types';
 
@@ -131,9 +131,7 @@ function ServicesList() {
                     {s.next_due?.split('T')[0] || '—'}
                   </div>
                   <div className="text-right">
-                    <button className="p-1.5 rounded-xl border border-border hover:bg-foreground/5 text-muted-foreground transition-colors" onClick={e => e.preventDefault()}>
-                      <Power className="w-4 h-4" />
-                    </button>
+                    <span className="text-xs text-muted-foreground" aria-hidden="true">Open →</span>
                   </div>
                 </Link>
               ))}

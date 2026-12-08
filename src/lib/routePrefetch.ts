@@ -23,6 +23,7 @@ export const routeLoaders = {
   emailTemplates: () => import('../pages/EmailTemplates'),
   internalTools: () => import('../pages/InternalTools'),
   providers: () => import('../pages/Providers'),
+  webhooks: () => import('../pages/Webhooks'),
   login: () => import('../pages/Login'),
 } as const;
 
@@ -51,6 +52,7 @@ function resolveLoaderKey(path: string): keyof typeof routeLoaders | null {
   if (path.startsWith('/email-templates')) return 'emailTemplates';
   if (path.startsWith('/internal-tools')) return 'internalTools';
   if (path.startsWith('/providers')) return 'providers';
+  if (path.startsWith('/webhooks')) return 'webhooks';
   return null;
 }
 

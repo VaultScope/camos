@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { isSafeHttpUrl } from '../lib/url';
 import { useToast } from '../components/Toast';
 import type { InternalTool } from '../lib/types';
+import { useDialog } from '../components/dialogContext';
 
 export default function InternalTools() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -18,6 +19,7 @@ export default function InternalTools() {
 
   const { data: tools, loading, error, refetch } = useApi<InternalTool[]>('/admin/internal-tools');
   const toast = useToast();
+  const dialog = useDialog();
 
   const openCreateModal = () => {
     setNewTool({ name: '', url: '', required_permission: '' });
@@ -38,13 +40,13 @@ export default function InternalTools() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this tool?')) return;
+    if (!(await dialog.confirm({ title: 'Delete this tool?', confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.delete(`/admin/internal-tools/${id}`);
       refetch();
     } catch (err) {
       console.error(err);
-      alert('Failed to delete tool');
+      toast.error('Failed to delete tool');
     }
   };
 

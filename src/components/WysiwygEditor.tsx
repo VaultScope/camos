@@ -19,6 +19,7 @@ import {
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { isAllowedWysiwygLinkUri } from '../lib/url'
+import { useDialog } from './dialogContext';
 
 function ToolbarButton({
   onClick,
@@ -47,6 +48,7 @@ function ToolbarButton({
 }
 
 export const WysiwygEditor = ({ content, onChange }: { content: string, onChange: (content: string) => void }) => {
+  const dialog = useDialog()
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -97,9 +99,14 @@ export const WysiwygEditor = ({ content, onChange }: { content: string, onChange
     return null
   }
 
-  const setLink = () => {
+  const setLink = async () => {
     const previousUrl = editor.getAttributes('link').href
-    const url = window.prompt('URL (https://, http://, or mailto:)', previousUrl || 'https://')
+    const url = await dialog.prompt({
+      title: previousUrl ? 'Edit link' : 'Add link',
+      label: 'URL (https://, http://, or mailto:). Leave empty to remove the link.',
+      defaultValue: previousUrl || 'https://',
+      confirmLabel: 'Apply',
+    })
     if (url === null) return
     const trimmed = url.trim()
     if (trimmed === '') {

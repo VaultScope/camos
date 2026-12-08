@@ -41,6 +41,7 @@ import { api } from '../../lib/api';
 import { hasPermission } from '../../lib/auth';
 import { isSafeContentUrl } from '../../lib/url';
 import { useToast } from '../../components/Toast';
+import { useDialog } from '../../components/dialogContext';
 import { TopNav } from '../../components/Layout';
 
 // Configure marked for GitHub-flavored markdown
@@ -99,6 +100,7 @@ export default function BlogEdit() {
   const canSave = hasPermission(isNew ? 'blog.create' : 'blog.edit');
   const navigate = useNavigate();
   const toast = useToast();
+  const dialog = useDialog();
 
   const [title, setTitle] = useState('');
   const [slug, setSlug] = useState('');
@@ -280,12 +282,12 @@ export default function BlogEdit() {
   };
 
   // Insert link with prompt
-  const insertLink = () => {
+  const insertLink = async () => {
     const textarea = textareaRef.current;
     const selectedText = textarea ? content.substring(textarea.selectionStart, textarea.selectionEnd) : '';
-    const linkText = window.prompt('Link title / anchor text:', selectedText || 'Link text');
+    const linkText = await dialog.prompt({ title: 'Insert link', label: 'Link text', defaultValue: selectedText || 'Link text', confirmLabel: 'Next' });
     if (linkText === null) return;
-    const url = window.prompt('Destination URL (https://, http://, or /...):', 'https://');
+    const url = await dialog.prompt({ title: 'Insert link', label: 'Destination URL (https://, http://, or /...)', defaultValue: 'https://', confirmLabel: 'Insert' });
     if (url === null) return;
     const trimmedUrl = url.trim();
     if (!isSafeContentUrl(trimmedUrl)) {
@@ -353,10 +355,10 @@ export default function BlogEdit() {
     editorFileInputRef.current?.click();
   };
 
-  const insertImagePrompt = () => {
-    const altText = window.prompt('Image description (Alt text):', 'Image description');
+  const insertImagePrompt = async () => {
+    const altText = await dialog.prompt({ title: 'Insert image', label: 'Image description (alt text)', defaultValue: 'Image description', confirmLabel: 'Next' });
     if (altText === null) return;
-    const url = window.prompt('Image URL (https://, http://, or /...):', 'https://');
+    const url = await dialog.prompt({ title: 'Insert image', label: 'Image URL (https://, http://, or /...)', defaultValue: 'https://', confirmLabel: 'Insert' });
     if (url === null) return;
     const trimmedUrl = url.trim();
     if (!isSafeContentUrl(trimmedUrl)) {

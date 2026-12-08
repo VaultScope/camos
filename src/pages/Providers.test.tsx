@@ -1,4 +1,4 @@
-import { screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ProviderOffer, ProviderStatus } from '../lib/types';
 
@@ -144,6 +144,9 @@ describe('Providers', () => {
     setup();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Apply cost to 1' }));
+    });
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog', { name: /Update cost of 1 product/ })).getByRole('button', { name: 'Update cost' }));
     });
     expect(mockApi.post).toHaveBeenCalledWith('/admin/providers/hetzner_cloud/apply-costs', { product_ids: ['p1'] });
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/at or below cost: Cloud S/)));

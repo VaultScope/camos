@@ -7,6 +7,7 @@ import { api, API_BASE } from '../lib/api';
 import { sanitizeTicketAttachmentUrl } from '../lib/url';
 import { useToast } from '../components/Toast';
 import type { Ticket, TicketMessage, Department, Customer, Staff, Service, TicketAttachment } from '../lib/types';
+import { useDialog } from '../components/dialogContext';
 
 const getStaffDisplayName = (staff: Staff) => {
   if (staff.first_name || staff.last_name) {
@@ -19,6 +20,7 @@ function TicketsDepartments() {
   const { data: departments, loading, error, refetch } = useApi<Department[]>('/admin/departments');
   const { data: staff } = useApi<Staff[]>('/admin/staff');
   const toast = useToast();
+  const dialog = useDialog();
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -70,7 +72,7 @@ function TicketsDepartments() {
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Delete department "${name}"? This action cannot be undone.`)) return;
+    if (!(await dialog.confirm({ title: `Delete department "${name}"?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.delete(`/admin/departments/${id}`);
       refetch();

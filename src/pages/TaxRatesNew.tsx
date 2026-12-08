@@ -5,10 +5,12 @@ import { useApi } from '../lib/hooks';
 import { api } from '../lib/api';
 import { useToast } from '../components/Toast';
 import type { TaxRate } from '../lib/types';
+import { useDialog } from '../components/dialogContext';
 
 export default function TaxRatesPage() {
   const { data: taxRates, loading, error, refetch } = useApi<TaxRate[]>('/admin/tax-rates');
   const toast = useToast();
+  const dialog = useDialog();
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -38,7 +40,7 @@ export default function TaxRatesPage() {
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Delete tax rate "${name}"?`)) return;
+    if (!(await dialog.confirm({ title: `Delete tax rate "${name}"?`, confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.delete(`/admin/tax-rates/${id}`);
       refetch();

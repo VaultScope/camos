@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Page } from '../components/Layout';
-import { ArrowLeft, Terminal, ShieldAlert, Power, RefreshCw, HardDrive, Wifi, X, ExternalLink, Copy, Check, Eye, EyeOff } from 'lucide-react';
+import { ArrowLeft, Terminal, Power, RefreshCw, Wifi, X, ExternalLink, Copy, Check, Eye, EyeOff } from 'lucide-react';
+import { ConfirmModal } from '../components/Modal';
+import { useToast } from '../components/Toast';
 import { useApi } from '../lib/hooks';
 import { api } from '../lib/api';
 import { hasPermission } from '../lib/auth';
 import { isSafeHttpUrl } from '../lib/url';
-import type { Service } from '../lib/types';
+import type { Product, Service } from '../lib/types';
 
 const ORDER_STATE_OPTIONS = [
   { value: 'payment_received', label: 'Payment Received / Order Queued' },
@@ -17,20 +19,14 @@ const ORDER_STATE_OPTIONS = [
   { value: 'cancelled', label: 'Cancelled' },
 ];
 
-const osImages = [
-  { id: 'ubuntu-24.04', name: 'Ubuntu 24.04 LTS', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/ubuntu/ubuntu-original.svg' },
-  { id: 'debian-12', name: 'Debian 12', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/debian/debian-original.svg' },
-  { id: 'almalinux-9', name: 'AlmaLinux 9', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/almalinux/almalinux-original.svg' },
-  { id: 'rocky-9', name: 'Rocky Linux 9', icon: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/rockylinux/rockylinux-original.svg' },
-];
-
 export default function ServiceDetail() {
   const { id } = useParams<{ id: string }>();
   const encodedId = id ? encodeURIComponent(id) : '';
   const { data: service, loading, error, refetch } = useApi<Service>(encodedId ? `/admin/services/${encodedId}` : '');
-  const [showReinstall, setShowReinstall] = useState(false);
-  const [selectedOs, setSelectedOs] = useState('ubuntu-24.04');
-  const [authMethod, setAuthMethod] = useState<'password' | 'ssh'>('password');
+  const { data: product } = useApi<Product>(service?.product_id ? `/admin/products/${encodeURIComponent(service.product_id)}` : null);
+  const isDedicated = (product?.provider ?? (service?.config as Record<string, unknown> | undefined)?.provider) === 'reliablesite';
+  const toast = useToast();
+  const [pendingAction, setPendingAction] = useState<'suspend' | 'terminate' | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
   // IPMI Modal State
@@ -100,7 +96,8 @@ export default function ServiceDetail() {
       const data = await api.post<any>(`/admin/services/${encodedId}/ipmi`, {});
       setIpmiData(data);
     } catch (e: any) {
-      alert(e.message || 'Failed to request IPMI session');
+      toast.error(e.message || 'Failed to request IPMI session');
+      setShowIpmiModal(false);
     } finally {
       setIpmiLoading(false);
     }
@@ -108,18 +105,14 @@ export default function ServiceDetail() {
 
   const handleAction = async (action: 'suspend' | 'reactivate' | 'terminate') => {
     if (!id) return;
-    if (action === 'terminate' && !window.confirm('Are you sure you want to permanently terminate this service?')) {
-      return;
-    }
-    if (action === 'suspend' && !window.confirm('Are you sure you want to suspend this service?')) {
-      return;
-    }
     setActionLoading(true);
     try {
       await api.post(`/admin/services/${encodedId}/${action}`, {});
+      toast.success(action === 'terminate' ? 'Service terminated.' : action === 'suspend' ? 'Service suspended.' : 'Service reactivated.');
+      setPendingAction(null);
       refetch();
     } catch (e: any) {
-      alert(e.message || `Failed to ${action}`);
+      toast.error(e.message || `Failed to ${action}`);
     } finally {
       setActionLoading(false);
     }
@@ -141,7 +134,7 @@ export default function ServiceDetail() {
         <div className="flex flex-wrap gap-2">
           {canSuspendServices && service.status === 'running' && (
             <button
-              onClick={() => handleAction('suspend')}
+              onClick={() => setPendingAction('suspend')}
               disabled={actionLoading}
               className="flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm hover:bg-yellow-500/10 transition-colors text-yellow-500 font-medium disabled:opacity-50 cursor-pointer"
             >
@@ -159,7 +152,7 @@ export default function ServiceDetail() {
           )}
           {canTerminateServices && service.status !== 'terminated' && (
             <button
-              onClick={() => handleAction('terminate')}
+              onClick={() => setPendingAction('terminate')}
               disabled={actionLoading}
               className="flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm hover:bg-red-500/10 transition-colors text-red-500 font-medium disabled:opacity-50 cursor-pointer"
             >
@@ -231,11 +224,15 @@ export default function ServiceDetail() {
             </div>
             <div>
               <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Customer ID</div>
-              <div className="font-mono text-sm">{service.customer_id.slice(0, 8)}</div>
+              <Link to={`/customers/${service.customer_id}`} className="font-mono text-sm underline-offset-2 hover:underline">
+                {service.customer_id.slice(0, 8)}
+              </Link>
             </div>
             <div>
-              <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Product ID</div>
-              <div className="font-mono text-sm">{service.product_id.slice(0, 8)}</div>
+              <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Product</div>
+              <div className="text-sm">
+                {product ? `${product.name} · ${product.category}` : <span className="font-mono">{service.product_id.slice(0, 8)}</span>}
+              </div>
             </div>
           </div>
         </div>
@@ -342,94 +339,43 @@ export default function ServiceDetail() {
         </div>
 
         <div className="rounded-2xl border border-border p-5 sm:p-6 bg-card shadow-xs flex flex-col gap-3">
-          <h3 className="text-sm font-medium">Destructive Actions</h3>
-          <p className="text-xs text-muted-foreground mb-1">These actions interface directly with the upstream provider and will cause downtime or data loss.</p>
-
-          <button className="flex items-center justify-between rounded-xl border border-border p-3.5 hover:bg-foreground/5 transition-colors group cursor-pointer">
-            <div className="flex items-center gap-3">
-              <ShieldAlert className="w-5 h-5 text-yellow-500 shrink-0" />
-              <div className="text-left">
-                <div className="text-sm font-medium group-hover:text-yellow-500 transition-colors">Boot Rescue System</div>
-                <div className="text-xs text-muted-foreground">Reboots into Linux Live ISO</div>
-              </div>
-            </div>
-          </button>
-
-          {canPowerServices && (
-            <button onClick={handleOpenIpmi} className="flex items-center justify-between rounded-xl border border-border p-3.5 hover:bg-blue-500/10 transition-colors group cursor-pointer">
-              <div className="flex items-center gap-3">
-                <Terminal className="w-5 h-5 text-blue-500 shrink-0" />
-                <div className="text-left">
-                  <div className="text-sm font-medium group-hover:text-blue-500 transition-colors">Out-of-Band IPMI / KVM</div>
-                  <div className="text-xs text-muted-foreground">Supermicro / ReliableSite BMC Console</div>
+          <h3 className="text-sm font-medium">Provider Console</h3>
+          {isDedicated ? (
+            canPowerServices ? (
+              <button onClick={handleOpenIpmi} className="flex items-center justify-between rounded-xl border border-border p-3.5 hover:bg-blue-500/10 transition-colors group cursor-pointer">
+                <div className="flex items-center gap-3">
+                  <Terminal className="w-5 h-5 text-blue-500 shrink-0" />
+                  <div className="text-left">
+                    <div className="text-sm font-medium group-hover:text-blue-500 transition-colors">Out-of-Band IPMI / KVM</div>
+                    <div className="text-xs text-muted-foreground">Dedicated server BMC console</div>
+                  </div>
                 </div>
-              </div>
-            </button>
+              </button>
+            ) : (
+              <p className="text-xs text-muted-foreground">Opening the IPMI console needs the services.power permission.</p>
+            )
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {product ? `No out-of-band console for ${product.category} services.` : 'Loading product...'} Use Suspend or Terminate above to change this service.
+            </p>
           )}
-
-          <button onClick={() => setShowReinstall(true)} className="flex items-center justify-between rounded-xl border border-border p-3.5 hover:bg-red-500/10 transition-colors group cursor-pointer">
-            <div className="flex items-center gap-3">
-              <HardDrive className="w-5 h-5 text-red-500 shrink-0" />
-              <div className="text-left">
-                <div className="text-sm font-medium group-hover:text-red-500 transition-colors">Reinstall OS</div>
-                <div className="text-xs text-muted-foreground">Wipes all customer data</div>
-              </div>
-            </div>
-          </button>
         </div>
       </div>
 
-      {showReinstall && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center z-50 p-3 sm:p-4 animate-ui-fade">
-          <div className="bg-card rounded-2xl border border-border shadow-2xl p-5 sm:p-6 max-w-2xl w-full max-h-[90dvh] overflow-y-auto animate-ui-scale">
-            <div className="flex justify-between items-center mb-5">
-              <h2 className="text-xl font-light text-red-500 flex items-center gap-2"><HardDrive className="w-5 h-5" /> OS Reinstallation</h2>
-              <button onClick={() => setShowReinstall(false)} className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-foreground/5 cursor-pointer"><X className="w-5 h-5" /></button>
-            </div>
-
-            <p className="text-sm text-muted-foreground mb-5">Select a clean image to deploy. All existing data on the disk will be permanently erased.</p>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-6">
-              {osImages.map(os => (
-                <button
-                  key={os.id}
-                  onClick={() => setSelectedOs(os.id)}
-                  className={`rounded-xl border p-4 flex flex-col items-center gap-3 transition-colors cursor-pointer ${selectedOs === os.id ? 'border-foreground bg-foreground/5' : 'border-border hover:border-muted-foreground'}`}
-                >
-                  <img src={os.icon} alt={os.name} className="w-10 h-10" loading="lazy" />
-                  <span className="text-xs font-medium text-center">{os.name}</span>
-                </button>
-              ))}
-            </div>
-
-            <div className="mb-6 space-y-4 rounded-xl border border-border p-4">
-              <h3 className="text-sm font-medium">Authentication Method</h3>
-              <div className="flex flex-wrap gap-4 sm:gap-6">
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input type="radio" checked={authMethod === 'password'} onChange={() => setAuthMethod('password')} className="accent-foreground" />
-                  Generate Root Password
-                </label>
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input type="radio" checked={authMethod === 'ssh'} onChange={() => setAuthMethod('ssh')} className="accent-foreground" />
-                  Inject SSH Key
-                </label>
-              </div>
-              {authMethod === 'ssh' && (
-                <select className="w-full rounded-xl bg-background border border-border p-2.5 text-sm outline-none">
-                  <option>Customer Key: vaultscope-admin-key</option>
-                  <option>Staff Key: admin-override-key</option>
-                </select>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-3 mt-6">
-              <button onClick={() => setShowReinstall(false)} className="px-4 py-2 rounded-xl text-sm border border-border hover:bg-foreground/5 cursor-pointer">Cancel</button>
-              <button className="px-4 py-2 rounded-xl text-sm bg-red-500 text-white font-medium hover:bg-red-600 transition-colors cursor-pointer">Confirm Reinstall</button>
-            </div>
-          </div>
-        </div>
-      )}
-
+      <ConfirmModal
+        open={pendingAction !== null}
+        onClose={() => setPendingAction(null)}
+        onConfirm={() => (pendingAction ? handleAction(pendingAction) : undefined)}
+        busy={actionLoading}
+        danger
+        title={pendingAction === 'terminate' ? 'Terminate this service?' : 'Suspend this service?'}
+        confirmLabel={pendingAction === 'terminate' ? 'Terminate' : 'Suspend'}
+        requireText={pendingAction === 'terminate' ? service.name : undefined}
+      >
+        {pendingAction === 'terminate'
+          ? <p>This permanently deletes <strong className="text-foreground">{service.name}</strong> at the provider, including its data. It cannot be undone.</p>
+          : <p>The customer loses access until you reactivate it.</p>}
+      </ConfirmModal>
       {showIpmiModal && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center z-50 p-3 sm:p-4 animate-ui-fade">
           <div className="bg-card rounded-2xl border border-border shadow-2xl p-5 sm:p-6 max-w-xl w-full max-h-[90dvh] overflow-y-auto relative animate-ui-scale">

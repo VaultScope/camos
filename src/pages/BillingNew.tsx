@@ -8,6 +8,7 @@ import { hasPermission } from '../lib/auth';
 import { useToast } from '../components/Toast';
 import { HelpTooltip } from '../components/HelpTooltip';
 import type { Invoice, Customer } from '../lib/types';
+import { useDialog } from '../components/dialogContext';
 
 interface LineItemForm {
   description: string;
@@ -20,6 +21,7 @@ export default function BillingInvoices() {
   const { data: invoices, loading, error, refetch } = useApi<Invoice[]>('/admin/invoices');
   const { data: customers } = useApi<Customer[]>('/admin/customers');
   const toast = useToast();
+  const dialog = useDialog();
   const [searchParams, setSearchParams] = useSearchParams();
   const [showModal, setShowModal] = useState(searchParams.get('new') === 'true');
   const [searchQuery, setSearchQuery] = useState('');
@@ -105,7 +107,7 @@ export default function BillingInvoices() {
   };
 
   const handleSend = async (id: string) => {
-    if (!confirm('Send this invoice to the customer?')) return;
+    if (!(await dialog.confirm({ title: 'Send this invoice to the customer?', confirmLabel: 'Send' }))) return;
     try {
       await api.post(`/admin/invoices/${id}/send`);
       refetch();
@@ -115,7 +117,7 @@ export default function BillingInvoices() {
   };
 
   const handleMarkPaid = async (id: string) => {
-    if (!confirm('Mark this invoice as paid?')) return;
+    if (!(await dialog.confirm({ title: 'Mark this invoice as paid?', message: 'Use this for bank transfers or other payments received outside Stripe.', confirmLabel: 'Mark paid' }))) return;
     try {
       await api.post(`/admin/invoices/${id}/mark-paid`);
       refetch();
@@ -125,7 +127,7 @@ export default function BillingInvoices() {
   };
 
   const handleVoid = async (inv: Invoice) => {
-    if (!confirm(`Mark invoice ${inv.invoice_number} as void?`)) return;
+    if (!(await dialog.confirm({ title: `Void invoice ${inv.invoice_number}?`, message: 'The customer no longer owes it. This cannot be reversed.', confirmLabel: 'Void', danger: true }))) return;
     try {
       await api.put(`/admin/invoices/${inv.id}`, { status: 'void' });
       toast.success(`Invoice ${inv.invoice_number} voided`);
@@ -136,7 +138,7 @@ export default function BillingInvoices() {
   };
 
   const handleDelete = async (inv: Invoice) => {
-    if (!confirm(`Delete invoice ${inv.invoice_number} (${inv.status})? This action cannot be undone.`)) return;
+    if (!(await dialog.confirm({ title: `Delete invoice ${inv.invoice_number}?`, message: `Status: ${inv.status}. This cannot be undone.`, confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api.delete(`/admin/invoices/${inv.id}`);
       toast.success(`Invoice ${inv.invoice_number} deleted`);
