@@ -337,3 +337,85 @@ export interface PartnerWithProduct {
   created_at: string;
   updated_at: string;
 }
+
+// ── Providers (upstream catalogs) ──────────────────────────────────────────
+// Decimals arrive as strings from the API.
+
+export interface ProviderSyncRun {
+  id: string;
+  provider: string;
+  trigger: 'manual' | 'schedule';
+  staff_id: string | null;
+  started_at: string;
+  finished_at: string | null;
+  ok: boolean;
+  offers_seen: number;
+  offers_added: number;
+  offers_removed: number;
+  price_changes: number;
+  error: string | null;
+}
+
+export interface ProviderStatus {
+  id: string;
+  name: string;
+  description: string;
+  configured: boolean;
+  credentials: string[];
+  offers_total: number;
+  offers_available: number;
+  linked_products: number;
+  cost_drift_products: number | null;
+  last_run: ProviderSyncRun | null;
+  auto_sync_hours: number | null;
+}
+
+export interface ProviderLinkedProduct {
+  id: string;
+  name: string;
+  cost: string;
+  price: string;
+  hidden: boolean;
+  cost_drift: boolean;
+}
+
+export interface ProviderOffer {
+  provider: string;
+  offer_id: string;
+  kind: 'cloud' | 'dedicated' | 'auction';
+  name: string;
+  specs: Record<string, unknown>;
+  locations: string[];
+  monthly_net: string | null;
+  setup_net: string | null;
+  hourly_net: string | null;
+  previous_monthly_net: string | null;
+  price_changed_at: string | null;
+  currency: string;
+  available: boolean;
+  deprecated: boolean;
+  synced_at: string | null;
+  suggested_price: string | null;
+  linked_products: ProviderLinkedProduct[];
+}
+
+export interface ProviderPreset {
+  id: string;
+  name: string;
+  target: string;
+  category: string;
+  cost: string;
+  price: string;
+  specs: Record<string, string>;
+  locations: string[];
+  synced_at: string | null;
+}
+
+export interface AppliedCost {
+  id: string;
+  name: string;
+  old_cost: string;
+  new_cost: string;
+  price: string;
+  at_or_below_cost: boolean;
+}

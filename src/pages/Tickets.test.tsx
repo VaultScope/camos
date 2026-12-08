@@ -135,7 +135,8 @@ describe('Tickets', () => {
           { id: 'bad-1', filename: 'evil.svg', url: 'javascript:alert(1)', size: 100, content_type: 'image/png' },
           { id: 'bad-2', filename: 'data.png', url: 'data:text/html,<script>alert(1)</script>', size: 100, content_type: 'image/png' },
           { id: 'bad-3', filename: 'vbs.png', url: 'vbscript:msgbox(1)', size: 100, content_type: 'image/png' },
-          { id: 'good-1', filename: 'ok.png', url: 'https://cdn.vaultscope.de/ok.png', size: 2048, content_type: 'image/png' },
+          { id: 'bad-4', filename: 'ext.png', url: 'https://cdn.vaultscope.de/ok.png', size: 100, content_type: 'image/png' },
+          { id: 'good-1', filename: 'ok.png', url: '/api/uploads/tickets/ok.png', size: 2048, content_type: 'image/png' },
         ],
       },
     ];
@@ -150,14 +151,15 @@ describe('Tickets', () => {
     const TicketsRouter = (await import('./Tickets')).default;
     const { container, unmount } = render(<MemoryRouter initialEntries={['/t1']}><TicketsRouter /></MemoryRouter>);
 
-    expect(screen.getAllByText('(Blocked)').length).toBe(3);
+    expect(screen.getAllByText('(Blocked)').length).toBe(4);
     expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
     expect(container.querySelector('a[href^="data:"]')).toBeNull();
     expect(container.querySelector('a[href^="vbscript:"]')).toBeNull();
+    expect(container.querySelector('a[href^="https://cdn.vaultscope.de"]')).toBeNull();
     expect(container.querySelector('img[src^="javascript:"]')).toBeNull();
     expect(container.querySelector('img[src^="data:"]')).toBeNull();
     const safeImg = screen.getByRole('img', { name: 'ok.png' });
-    expect(safeImg.getAttribute('src')).toBe('https://cdn.vaultscope.de/ok.png');
+    expect(safeImg.getAttribute('src')).toBe('/api/uploads/tickets/ok.png');
     unmount();
   });
 

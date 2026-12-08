@@ -70,7 +70,7 @@ export function permissionSatisfies(heldPermissions: string[], requiredPerm: str
     case 'forms.manage':
       return has('products.manage');
     case 'customers.impersonate':
-      return has('customers.manage') || has('customers.edit');
+      return has('customers.manage');
     case 'customers.delete':
     case 'staff.delete':
       return has('accounts.delete');
@@ -89,6 +89,8 @@ export function permissionSatisfies(heldPermissions: string[], requiredPerm: str
   }
 }
 
+export const ADMIN_CLAIMS_UPDATED_EVENT = 'vs:admin-claims-updated';
+
 export function syncStoredPermissions(roleName?: string, permissions?: string[]) {
   const claims = getStoredClaims();
   if (!claims || !Array.isArray(permissions)) return;
@@ -96,6 +98,7 @@ export function syncStoredPermissions(roleName?: string, permissions?: string[])
   const prevPerms = Array.isArray(claims.permissions) ? claims.permissions : [];
   if (
     claims.role === nextRole &&
+    Array.isArray(claims.permissions) &&
     prevPerms.length === permissions.length &&
     prevPerms.every((p, idx) => p === permissions[idx])
   ) {
@@ -107,13 +110,15 @@ export function syncStoredPermissions(roleName?: string, permissions?: string[])
     permissions,
   };
   localStorage.setItem('vs_admin_claims', JSON.stringify(updated));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(ADMIN_CLAIMS_UPDATED_EVENT));
+  }
 }
 
 export function hasPermission(permission: string): boolean {
   if (!isAuthenticated()) return false;
   const claims = getStoredClaims();
   if (!claims) return false;
-  if (claims.role === 'Owner' || claims.role === 'Super Admin') return true;
   const permissions: string[] = claims.permissions || [];
   return permissionSatisfies(permissions, permission);
 }

@@ -36,7 +36,7 @@ export function isSafeContentUrl(raw: string | null | undefined): boolean {
 }
 
 /**
- * Sanitizes ticket attachment URLs, allowing https://, http://, or normalized relative /uploads/ and /api/uploads/ paths only.
+ * Sanitizes generic asset URLs, allowing https://, http://, or normalized relative /uploads/ and /api/ paths only.
  * Returns null if the URL uses an unsafe scheme or disallowed path.
  */
 export function sanitizeSafeUrl(raw: string | null | undefined): string | null {
@@ -62,6 +62,43 @@ export function sanitizeSafeUrl(raw: string | null | undefined): string | null {
     return trimmed;
   }
   return null;
+}
+
+const TICKET_ATTACHMENT_FILENAME_RE = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/;
+
+/**
+ * Strictly sanitizes ticket attachment URLs to match VAMOS backend validation:
+ * ONLY `/uploads/tickets/<safe>` or `/api/uploads/tickets/<safe>` are accepted.
+ */
+export function sanitizeTicketAttachmentUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || UNSAFE_URL_CHARS.test(trimmed) || !trimmed.startsWith('/') || trimmed.startsWith('//')) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed, 'https://sentinel.invalid');
+    if (parsed.origin !== 'https://sentinel.invalid' || parsed.search || parsed.hash) {
+      return null;
+    }
+    const pathname = parsed.pathname;
+    const prefix = pathname.startsWith('/api/uploads/tickets/')
+      ? '/api/uploads/tickets/'
+      : pathname.startsWith('/uploads/tickets/')
+        ? '/uploads/tickets/'
+        : null;
+    if (!prefix) return null;
+    const filename = pathname.slice(prefix.length);
+    if (!filename || filename.includes('/') || filename.includes('..')) {
+      return null;
+    }
+    if (!TICKET_ATTACHMENT_FILENAME_RE.test(filename)) {
+      return null;
+    }
+    return `${prefix}${filename}`;
+  } catch {
+    return null;
+  }
 }
 
 const ALLOWED_WYSIWYG_PROTOCOLS = ['http:', 'https:', 'mailto:'];

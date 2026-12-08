@@ -4,7 +4,7 @@ import { Page } from '../components/Layout';
 import { ArrowLeft, Send, Plus, Server, ExternalLink, Paperclip, X, Image as ImageIcon } from 'lucide-react';
 import { useApi } from '../lib/hooks';
 import { api, API_BASE } from '../lib/api';
-import { sanitizeSafeUrl } from '../lib/url';
+import { sanitizeTicketAttachmentUrl } from '../lib/url';
 import { useToast } from '../components/Toast';
 import type { Ticket, TicketMessage, Department, Customer, Staff, Service, TicketAttachment } from '../lib/types';
 
@@ -662,7 +662,7 @@ function TicketDetail() {
               {msg.attachments && msg.attachments.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-2.5">
                   {msg.attachments.map(att => {
-                    const safeUrl = sanitizeSafeUrl(att.url);
+                    const safeUrl = sanitizeTicketAttachmentUrl(att.url);
                     if (!safeUrl) {
                       return (
                         <div

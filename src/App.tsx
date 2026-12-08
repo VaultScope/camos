@@ -29,6 +29,7 @@ const Settings = lazy(routeLoaders.settings);
 const Reports = lazy(routeLoaders.reports);
 const EmailTemplates = lazy(routeLoaders.emailTemplates);
 const InternalTools = lazy(routeLoaders.internalTools);
+const Providers = lazy(routeLoaders.providers);
 const BlogList = lazy(routeLoaders.blogList);
 const BlogEdit = lazy(routeLoaders.blogEdit);
 
@@ -108,6 +109,7 @@ export default function App() {
                               <Route path="/reports" element={<Reports />} />
                               <Route path="/email-templates" element={<EmailTemplates />} />
                               <Route path="/internal-tools" element={<InternalTools />} />
+                              <Route path="/providers" element={<Providers />} />
                               <Route path="*" element={<Navigate to="/" replace />} />
                             </SentryRoutes>
                           </Suspense>

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Page } from '../../components/Layout';
 import { api } from '../../lib/api';
+import { hasPermission } from '../../lib/auth';
 import { isSafeContentUrl } from '../../lib/url';
 
 interface BlogPostItem {
@@ -37,6 +38,9 @@ export default function BlogList() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
   const navigate = useNavigate();
+  const canCreate = hasPermission('blog.create');
+  const canEdit = hasPermission('blog.edit');
+  const canDelete = hasPermission('blog.delete');
 
   const fetchPosts = () => {
     setLoading(true);
@@ -51,9 +55,10 @@ export default function BlogList() {
   }, []);
 
   const deletePost = async (id: string, title: string) => {
+    if (!canDelete) return;
     if (!window.confirm(`Are you sure you want to delete "${title}"? This cannot be undone.`)) return;
     try {
-      await api.delete(`/admin/blog/${id}`);
+      await api.delete(`/admin/blog/${encodeURIComponent(id)}`);
       setPosts(prev => prev.filter(p => p.id !== id));
     } catch (err: any) {
       alert(err?.message || 'Error deleting post');
@@ -84,7 +89,7 @@ export default function BlogList() {
   }, [posts]);
 
   return (
-    <Page title="Blog & Announcement Management">
+    <Page title="Blog & Announcement Management" requiredPermission="blog.view">
       <div className="space-y-6">
         {/* Top Header & Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -95,13 +100,15 @@ export default function BlogList() {
             </p>
           </div>
 
-          <button
-            onClick={() => navigate('/blog/new')}
-            className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-xl text-sm transition-colors shadow-sm cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Create Article</span>
-          </button>
+          {canCreate && (
+            <button
+              onClick={() => navigate('/blog/new')}
+              className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-xl text-sm transition-colors shadow-sm cursor-pointer shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Article</span>
+            </button>
+          )}
         </div>
 
         {/* Quick KPI Counters */}
@@ -224,9 +231,9 @@ export default function BlogList() {
                           <span className="truncate max-w-[140px]">/{post.slug}</span>
                           {post.status === 'published' && (
                             <a
-                              href={`https://vaultscope.de/resources/blog/${post.slug}`}
+                              href={`https://vaultscope.de/resources/blog/${encodeURIComponent(post.slug)}`}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               title="Open on Storefront"
                               className="text-muted-foreground hover:text-foreground p-0.5 rounded transition-colors"
                             >
@@ -303,20 +310,24 @@ export default function BlogList() {
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1">
-                          <button
-                            onClick={() => navigate(`/blog/${post.id}`)}
-                            title="Edit Article"
-                            className="p-1.5 rounded hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => deletePost(post.id, post.title)}
-                            title="Delete Article"
-                            className="p-1.5 rounded hover:bg-red-500/10 text-muted-foreground hover:text-red-500 transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {canEdit && (
+                            <button
+                              onClick={() => navigate(`/blog/${encodeURIComponent(post.id)}`)}
+                              title="Edit Article"
+                              className="p-1.5 rounded hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              onClick={() => deletePost(post.id, post.title)}
+                              title="Delete Article"
+                              className="p-1.5 rounded hover:bg-red-500/10 text-muted-foreground hover:text-red-500 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

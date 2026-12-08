@@ -28,6 +28,19 @@ function renderComponent(initialRoute = '/blog/new') {
 describe('BlogEdit - Markdown Editor with Live Preview', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.setItem('vs_admin_token', 'test-admin-token');
+    localStorage.setItem(
+      'vs_admin_claims',
+      JSON.stringify({
+        sub: 'staff-1',
+        email: 'editor@vaultscope.de',
+        role: 'Content Editor',
+        audience: 'admin',
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        iat: Math.floor(Date.now() / 1000),
+        permissions: ['blog.manage'],
+      }),
+    );
     vi.mocked(api.get).mockImplementation(async (url: string) => {
       if (url.includes('/tags')) {
         return ['infrastructure', 'storage'];
@@ -188,5 +201,35 @@ describe('BlogEdit - Markdown Editor with Live Preview', () => {
       expect(api.post).not.toHaveBeenCalled();
     });
     promptSpy.mockRestore();
+  });
+
+  it('disables saving when post fetch fails or staff lacks blog permission', async () => {
+    vi.mocked(api.get).mockRejectedValueOnce(new Error('Not found'));
+    vi.mocked(api.get).mockRejectedValueOnce(new Error('Not found'));
+
+    renderComponent('/blog/post-missing');
+    await waitFor(() => {
+      expect(screen.getByText('Failed to load blog post. It may have been removed.')).toBeDefined();
+    });
+    const draftBtn = screen.getByRole('button', { name: /Save Draft/i }) as HTMLButtonElement;
+    const pubBtn = screen.getByRole('button', { name: /Publish Article/i }) as HTMLButtonElement;
+    expect(draftBtn.disabled).toBe(true);
+    expect(pubBtn.disabled).toBe(true);
+
+    localStorage.setItem(
+      'vs_admin_claims',
+      JSON.stringify({
+        sub: 'staff-2',
+        email: 'viewer@vaultscope.de',
+        role: 'Viewer',
+        audience: 'admin',
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        iat: Math.floor(Date.now() / 1000),
+        permissions: ['blog.view'],
+      }),
+    );
+    renderComponent('/blog/new');
+    const draftBtns = screen.getAllByRole('button', { name: /Save Draft/i }) as HTMLButtonElement[];
+    expect(draftBtns[draftBtns.length - 1].disabled).toBe(true);
   });
 });

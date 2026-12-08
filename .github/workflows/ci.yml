@@ -23,10 +23,11 @@ jobs:
       with:
         node-version: '24.x'
     - run: npm ci
+    - run: npm audit --audit-level=high
     - run: npm run lint
     - run: npm run build --if-present
       env:
-        SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        SENTRY_AUTH_TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.SENTRY_AUTH_TOKEN || '' }}
         VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN || 'https://5ebfdf7253c8c287a4d589d4b5fde50d@o4512558833991680.ingest.de.sentry.io/4512558894088273' }}
         VITE_SENTRY_ENVIRONMENT: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
         VITE_SENTRY_RELEASE: ${{ github.sha }}

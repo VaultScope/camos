@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Routes, Route, Link, useNavigate } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { Routes, Route, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Page } from '../components/Layout';
 import {
   Plus, X, Server, Edit2, EyeOff, BarChart2, TrendingUp, Clock, Trash2,
@@ -9,7 +9,7 @@ import { api } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import { useToast } from '../components/Toast';
 import { HelpTooltip } from '../components/HelpTooltip';
-import type { Product } from '../lib/types';
+import type { Product, ProviderPreset } from '../lib/types';
 
 // ==========================================
 // Preset Definitions & Specifications Helpers
@@ -1006,9 +1006,27 @@ function ProductsInsights() {
 // New Retail Plan Flow (Provider-Tailored)
 // ==========================================
 
+/** Providers whose presets come from the synced catalog (Admin > Providers). */
+const LIVE_PRESET_PROVIDERS = ['hetzner_cloud', 'hetzner_robot', 'reliablesite'];
+
+function toPlanPreset(p: ProviderPreset): PlanPreset {
+  return {
+    id: p.id,
+    name: p.name,
+    target: p.target,
+    category: p.category,
+    cost: Number(p.cost) || 0,
+    price: Number(p.price) || 0,
+    specs: { ...p.specs },
+  };
+}
+
 function ProductsNew() {
   const navigate = useNavigate();
   const toast = useToast();
+  const [searchParams] = useSearchParams();
+  const initialProvider = searchParams.get('provider');
+  const requestedOffer = searchParams.get('offer');
   const { data: serviceForms } = useApi<any[]>('/admin/service-forms');
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -1026,7 +1044,7 @@ function ProductsNew() {
       uplink: '1 Gbps',
       ip: 'Dedicated IPv4 & /64 IPv6',
     },
-    provider: 'hetzner_cloud',
+    provider: initialProvider && LIVE_PRESET_PROVIDERS.includes(initialProvider) ? initialProvider : 'hetzner_cloud',
     target: '',
     cost: 0,
     price: 0,
@@ -1043,7 +1061,33 @@ function ProductsNew() {
 
   const steps = ['Basics', 'Specifications', 'Pricing', 'Review'];
 
-  const availablePresets = getPresetsForProvider(newPlan.provider, newPlan.category);
+  const livePath = LIVE_PRESET_PROVIDERS.includes(newPlan.provider)
+    ? `/admin/providers/presets?provider=${encodeURIComponent(newPlan.provider)}`
+    : null;
+  const { data: livePresetData } = useApi<ProviderPreset[]>(livePath);
+  const livePresets = useMemo(() => (livePresetData ?? []).map(toPlanPreset), [livePresetData]);
+  const usingLivePresets = livePath !== null && livePresets.length > 0;
+  const liveSyncedAt = livePresetData?.[0]?.synced_at ?? null;
+  const availablePresets = usingLivePresets ? livePresets : getPresetsForProvider(newPlan.provider, newPlan.category);
+
+  // "Create product" from Admin > Providers links here with ?provider=..&offer=..
+  // Prefill once, as soon as the live presets have loaded.
+  const [prefilledOffer, setPrefilledOffer] = useState<string | null>(null);
+  const offerMatch = requestedOffer
+    ? livePresets.find(p => p.target.toLowerCase() === requestedOffer.toLowerCase())
+    : undefined;
+  if (offerMatch && prefilledOffer !== requestedOffer) {
+    setPrefilledOffer(requestedOffer);
+    setNewPlan(prev => ({
+      ...prev,
+      name: offerMatch.name,
+      category: offerMatch.category,
+      target: offerMatch.target,
+      cost: offerMatch.cost,
+      price: offerMatch.price,
+      specs: { ...offerMatch.specs },
+    }));
+  }
 
   const applyPreset = (presetId: string) => {
     const preset = availablePresets.find(p => p.id === presetId);
@@ -1142,7 +1186,13 @@ function ProductsNew() {
                     <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-blue-500" /> Quick Preset Template
                     </span>
-                    <span className="text-[11px] text-muted-foreground">Auto-populates SKU, specs & pricing</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {usingLivePresets
+                        ? `Live provider catalog${liveSyncedAt ? `, synced ${new Date(liveSyncedAt).toLocaleString()}` : ''}`
+                        : livePath
+                          ? 'Built-in examples. Sync this provider under Providers for live prices.'
+                          : 'Auto-populates SKU, specs & pricing'}
+                    </span>
                   </div>
                   <select
                     onChange={e => {

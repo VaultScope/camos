@@ -158,4 +158,26 @@ describe('ApiClient (CAMOS)', () => {
       await expect(api.get('/admin/services')).rejects.toThrow('Bad Gateway');
     });
   });
+
+  describe('production fallback origin guard', () => {
+    it('does not fall back to api.vaultscope.de on non-production subdomains', async () => {
+      vi.stubGlobal('location', { ...window.location, hostname: 'staging.vaultscope.de' });
+      vi.resetModules();
+      const { api: stagingApi } = await import('./api');
+
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 503,
+        statusText: 'Service Unavailable',
+        json: () => Promise.resolve({ error: 'Down' }),
+      });
+
+      await expect(stagingApi.get('/admin/services')).rejects.toThrow('Down');
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+      for (const call of mockFetch.mock.calls) {
+        expect(String(call[0])).not.toContain('https://api.vaultscope.de');
+      }
+      vi.unstubAllGlobals();
+    });
+  });
 });

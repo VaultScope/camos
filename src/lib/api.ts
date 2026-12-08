@@ -67,7 +67,11 @@ class ApiClient {
   private async fetchWithRetry(path: string, init: RequestInit): Promise<Response> {
     const isIdempotent = !init.method || init.method === 'GET' || init.method === 'HEAD';
     const maxAttempts = isIdempotent ? 3 : 1;
-    const isProdVaultScope = API_BASE === '/api';
+    const isProdVaultScope =
+      API_BASE === '/api' &&
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'admin.vaultscope.de' ||
+        window.location.hostname === 'camos.vaultscope.de');
     let lastError: unknown;
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {

@@ -30,8 +30,10 @@ import {
   Sun,
   Moon,
   Keyboard,
+  Cloud,
 } from 'lucide-react';
-import { getStoredClaims, logout, hasPermission, permissionSatisfies, syncStoredPermissions } from '../lib/auth';
+import { getStoredClaims, logout, hasPermission, isAuthenticated, permissionSatisfies, syncStoredPermissions } from '../lib/auth';
+import { api } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import { isSafeHttpUrl } from '../lib/url';
 import { prefetchRoute } from '../lib/routePrefetch';
@@ -215,13 +217,9 @@ export function Sidebar() {
   const hasResolvedPermissions = Boolean(
     Array.isArray(myProfile?.permissions) || currentRole || Array.isArray(claims?.permissions)
   );
-  const effectiveRoleName = myProfile?.role_name || claims?.role || '';
-  const userPermissions =
-    effectiveRoleName === 'Owner' ||
-    effectiveRoleName === 'Super Admin' ||
-    resolvedPerms?.includes('*')
-      ? ['*']
-      : resolvedPerms || [];
+  const userPermissions = resolvedPerms?.includes('*')
+    ? ['*']
+    : resolvedPerms || [];
 
   const visibleTools =
     internalTools?.filter(
@@ -322,6 +320,7 @@ export function Sidebar() {
             { name: 'New Service', path: '/services/new', permission: 'services.manage' },
           ],
         },
+        { name: 'Providers', path: '/providers', icon: Cloud, permission: 'products.view' },
         { name: 'Provisioning Queue', path: '/jobs', icon: ListTree, permission: 'jobs.view' },
         { name: 'Service Forms', path: '/forms', icon: FileText, permission: 'forms.manage' },
       ],
@@ -842,7 +841,52 @@ export function Page({
   children: React.ReactNode;
   requiredPermission?: string;
 }) {
-  if (requiredPermission && !hasPermission(requiredPermission)) {
+  const [, setClaimsRevision] = useState(0);
+  const claims = getStoredClaims();
+  const hasPerm = !requiredPermission || hasPermission(requiredPermission);
+  const needsPermissionHydration = Boolean(
+    requiredPermission && !hasPerm && isAuthenticated() && claims && !Array.isArray(claims.permissions),
+  );
+  const [hydrationSettled, setHydrationSettled] = useState(!needsPermissionHydration);
+
+  useEffect(() => {
+    const onClaimsUpdated = () => setClaimsRevision((n) => n + 1);
+    window.addEventListener('vs:admin-claims-updated', onClaimsUpdated);
+    return () => window.removeEventListener('vs:admin-claims-updated', onClaimsUpdated);
+  }, []);
+
+  useEffect(() => {
+    if (!needsPermissionHydration) {
+      setHydrationSettled(true);
+      return;
+    }
+    let cancelled = false;
+    setHydrationSettled(false);
+    api
+      .get<{ role_name?: string; permissions?: string[] }>('/admin/staff/me')
+      .then((me) => {
+        if (!cancelled && Array.isArray(me?.permissions)) {
+          syncStoredPermissions(me.role_name, me.permissions);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setHydrationSettled(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [needsPermissionHydration]);
+
+  if (needsPermissionHydration && !hydrationSettled) {
+    return (
+      <div className="lg:ml-64 px-4 py-8 sm:p-8 min-h-dvh flex items-center justify-center">
+        <div className="text-sm text-muted-foreground">Loading permissions...</div>
+      </div>
+    );
+  }
+
+  if (requiredPermission && !hasPerm) {
     return (
       <div className="lg:ml-64 px-4 py-8 sm:p-8 min-h-dvh flex items-center justify-center">
         <div className="text-center max-w-md w-full rounded-2xl border border-border bg-card p-8 shadow-xs">

@@ -101,4 +101,24 @@ describe('Products', () => {
     expect(screen.getByText(/OCD Docker App Store & License Compliance/i)).toBeDefined();
     expect(screen.getByText('Nodvard Deck')).toBeDefined();
   });
+
+  it('prefills a new product from a live provider offer link', async () => {
+    const livePreset = {
+      id: 'live:hetzner_cloud:cx22', name: 'Hetzner Cloud CX22', target: 'cx22', category: 'VPS',
+      cost: '4.19', price: '5.24', specs: { cpu: '2 vCPU (shared x86)', ram: '4 GB RAM' }, locations: ['fsn1'],
+      synced_at: '2026-12-08T10:00:00Z',
+    };
+    mockUseApi.mockImplementation((path: string | null) => ({
+      data: path === '/admin/providers/presets?provider=hetzner_cloud' ? [livePreset] : null,
+      loading: false, error: null, refetch: vi.fn(),
+    }));
+    const Products = (await import('./Products')).default;
+    render(
+      <MemoryRouter initialEntries={['/new?provider=hetzner_cloud&offer=cx22']}>
+        <Products />
+      </MemoryRouter>,
+    );
+    expect(screen.getByDisplayValue('Hetzner Cloud CX22')).toBeDefined();
+    expect(screen.getByText(/Live provider catalog/)).toBeDefined();
+  });
 });

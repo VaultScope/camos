@@ -39,6 +39,31 @@ const EU_COUNTRIES: Array<{ code: string; name: string }> = [
   { code: 'SE', name: 'Sweden' },
 ];
 
+const ALLOWED_IMPERSONATION_HOSTS = new Set(['vaultscope.de', 'www.vaultscope.de']);
+
+function resolveSafeImpersonationUrl(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol !== 'https:' ||
+      !ALLOWED_IMPERSONATION_HOSTS.has(parsed.hostname.toLowerCase()) ||
+      parsed.username ||
+      parsed.password
+    ) {
+      return null;
+    }
+    if (parsed.pathname !== '/dashboard' && parsed.pathname !== '/de/dashboard') {
+      return null;
+    }
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
 function CustomerList() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
@@ -104,9 +129,10 @@ function CustomerList() {
 
   const handleImpersonateRow = async (c: Customer) => {
     try {
-      const res = await api.post<{ impersonation_url: string }>(`/admin/customers/${c.id}/impersonate`);
-      if (res?.impersonation_url && /^https:\/\//i.test(res.impersonation_url)) {
-        window.open(res.impersonation_url, '_blank', 'noopener,noreferrer');
+      const res = await api.post<{ impersonation_url: string }>(`/admin/customers/${encodeURIComponent(c.id)}/impersonate`);
+      const safeUrl = resolveSafeImpersonationUrl(res?.impersonation_url);
+      if (safeUrl) {
+        window.open(safeUrl, '_blank', 'noopener,noreferrer');
         toast.success(`Impersonation session opened for ${c.name}`);
       } else if (res?.impersonation_url) {
         toast.error('Invalid impersonation URL returned by server');
@@ -415,8 +441,10 @@ function CustomerDetail() {
   const canEdit = hasPermission('customers.edit');
   const canDelete = hasPermission('customers.delete');
   const canImpersonate = hasPermission('customers.impersonate');
-  const canManageStaff = hasPermission('staff.manage') || hasPermission('customers.edit');
+  const canManageStaff = hasPermission('staff.manage');
   const canDeleteInvoices = hasPermission('invoices.delete');
+  const canSuspendServices = hasPermission('services.suspend');
+  const canTerminateServices = hasPermission('services.terminate');
 
   const [isPromoteModalOpen, setIsPromoteModalOpen] = useState(false);
   const [promoteRoleId, setPromoteRoleId] = useState('');
@@ -493,9 +521,10 @@ function CustomerDetail() {
     if (!customer || impersonating) return;
     setImpersonating(true);
     try {
-      const res = await api.post<{ impersonation_url: string }>(`/admin/customers/${customer.id}/impersonate`);
-      if (res?.impersonation_url && /^https:\/\//i.test(res.impersonation_url)) {
-        window.open(res.impersonation_url, '_blank', 'noopener,noreferrer');
+      const res = await api.post<{ impersonation_url: string }>(`/admin/customers/${encodeURIComponent(customer.id)}/impersonate`);
+      const safeUrl = resolveSafeImpersonationUrl(res?.impersonation_url);
+      if (safeUrl) {
+        window.open(safeUrl, '_blank', 'noopener,noreferrer');
         toast.success(`Impersonation session opened for ${customer.name}`);
       } else if (res?.impersonation_url) {
         toast.error('Invalid impersonation URL returned by server');
@@ -624,10 +653,10 @@ function CustomerDetail() {
   const customerActivity = activity || [];
 
   const handleSaveNotes = async () => {
-    if (!customer || updating) return;
+    if (!customer || updating || !encodedId) return;
     setUpdating(true);
     try {
-      await api.put(`/admin/customers/${id}`, { notes });
+      await api.put(`/admin/customers/${encodedId}`, { notes });
       setNotesSaved(true);
       setTimeout(() => setNotesSaved(false), 2000);
       refetch();
@@ -639,13 +668,13 @@ function CustomerDetail() {
   };
 
   const handleStatusChange = async (newStatus: 'active' | 'suspended') => {
-    if (!customer || updating) return;
+    if (!customer || updating || !encodedId) return;
     const action = newStatus === 'suspended' ? 'suspend' : 'reactivate';
     if (!confirm(`Are you sure you want to ${action} this customer?`)) return;
 
     setUpdating(true);
     try {
-      await api.put(`/admin/customers/${id}`, { status: newStatus });
+      await api.put(`/admin/customers/${encodedId}`, { status: newStatus });
       refetch();
     } catch (err) {
       toast.error(`Failed to ${action} customer: ${err instanceof Error ? err.message : 'Unknown error'}`);
@@ -952,14 +981,14 @@ function CustomerDetail() {
                   <div className="tabular-nums">€{parseFloat(s.price || '0').toFixed(2)}/mo</div>
                   <div className="text-muted-foreground font-mono text-xs">{s.next_due?.split('T')[0] || '-'}</div>
                   <div className="flex justify-end gap-1.5 flex-wrap">
-                    {s.status !== 'suspended' && s.status !== 'terminated' && (
-                      <button onClick={() => { if(confirm('Force suspend this service?')) api.post(`/admin/services/${s.id}/suspend`).then(refetch) }} className="text-[10px] px-2 py-1 rounded-lg border border-yellow-500/30 text-yellow-500 hover:bg-yellow-500/10 uppercase cursor-pointer" title="Force Suspend">Suspend</button>
+                    {canSuspendServices && s.status !== 'suspended' && s.status !== 'terminated' && (
+                      <button onClick={() => { if(confirm('Force suspend this service?')) api.post(`/admin/services/${encodeURIComponent(s.id)}/suspend`).then(refetch) }} className="text-[10px] px-2 py-1 rounded-lg border border-yellow-500/30 text-yellow-500 hover:bg-yellow-500/10 uppercase cursor-pointer" title="Force Suspend">Suspend</button>
                     )}
-                    {s.status === 'suspended' && (
-                      <button onClick={() => { if(confirm('Force reactivate this service?')) api.post(`/admin/services/${s.id}/reactivate`).then(refetch) }} className="text-[10px] px-2 py-1 rounded-lg border border-green-500/30 text-green-500 hover:bg-green-500/10 uppercase cursor-pointer" title="Force Reactivate">Unsuspend</button>
+                    {canSuspendServices && s.status === 'suspended' && (
+                      <button onClick={() => { if(confirm('Force reactivate this service?')) api.post(`/admin/services/${encodeURIComponent(s.id)}/reactivate`).then(refetch) }} className="text-[10px] px-2 py-1 rounded-lg border border-green-500/30 text-green-500 hover:bg-green-500/10 uppercase cursor-pointer" title="Force Reactivate">Unsuspend</button>
                     )}
-                    {s.status !== 'terminated' && (
-                      <button onClick={() => { if(confirm('Force TERMINATE this service? Data will be lost!')) api.post(`/admin/services/${s.id}/terminate`).then(refetch) }} className="text-[10px] px-2 py-1 rounded-lg border border-red-500/30 text-red-500 hover:bg-red-500/10 uppercase cursor-pointer" title="Force Terminate">Terminate</button>
+                    {canTerminateServices && s.status !== 'terminated' && (
+                      <button onClick={() => { if(confirm('Force TERMINATE this service? Data will be lost!')) api.post(`/admin/services/${encodeURIComponent(s.id)}/terminate`).then(refetch) }} className="text-[10px] px-2 py-1 rounded-lg border border-red-500/30 text-red-500 hover:bg-red-500/10 uppercase cursor-pointer" title="Force Terminate">Terminate</button>
                     )}
                   </div>
                 </div>

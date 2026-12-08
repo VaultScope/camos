@@ -125,8 +125,24 @@ describe('hasPermission', () => {
     expect(hasPermission('invoices.create')).toBe(true);
     expect(hasPermission('invoices.edit')).toBe(true);
     expect(hasPermission('invoices.delete')).toBe(true);
-    expect(hasPermission('customers.impersonate')).toBe(true);
+    expect(hasPermission('customers.impersonate')).toBe(false);
     expect(hasPermission('customers.delete')).toBe(false);
+
+    const managerClaims: AuthClaims = {
+      ...validClaims,
+      role: 'Support Manager',
+      permissions: ['customers.manage'],
+    };
+    localStorage.setItem('vs_admin_claims', JSON.stringify(managerClaims));
+    expect(hasPermission('customers.impersonate')).toBe(true);
+
+    const spoofedOwner: AuthClaims = {
+      ...validClaims,
+      role: 'Owner',
+      permissions: ['tickets.view'],
+    };
+    localStorage.setItem('vs_admin_claims', JSON.stringify(spoofedOwner));
+    expect(hasPermission('invoices.delete')).toBe(false);
   });
 });
 

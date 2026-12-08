@@ -774,6 +774,7 @@ export default function Settings() {
                   </div>
                   <input
                     type="password"
+                    autoComplete="new-password"
                     value={settings.pelican_app_api_key}
                     onChange={(e) => update('pelican_app_api_key', e.target.value)}
                     placeholder={
@@ -795,6 +796,7 @@ export default function Settings() {
                   </div>
                   <input
                     type="password"
+                    autoComplete="new-password"
                     value={settings.pelican_client_api_key}
                     onChange={(e) => update('pelican_client_api_key', e.target.value)}
                     placeholder={
@@ -819,6 +821,7 @@ export default function Settings() {
                   </div>
                   <input
                     type="password"
+                    autoComplete="new-password"
                     value={settings.cloudflare_api_token}
                     onChange={(e) => update('cloudflare_api_token', e.target.value)}
                     placeholder={

@@ -46,6 +46,9 @@ export default function ServiceDetail() {
   const [savingOrderState, setSavingOrderState] = useState(false);
   const [orderStateMsg, setOrderStateMsg] = useState('');
   const canManageServices = hasPermission('services.manage');
+  const canSuspendServices = hasPermission('services.suspend');
+  const canTerminateServices = hasPermission('services.terminate');
+  const canPowerServices = hasPermission('services.power');
 
   useEffect(() => {
     if (service) {
@@ -136,7 +139,7 @@ export default function ServiceDetail() {
           <ArrowLeft className="w-4 h-4" /> Back to Services
         </Link>
         <div className="flex flex-wrap gap-2">
-          {service.status === 'running' && (
+          {canSuspendServices && service.status === 'running' && (
             <button
               onClick={() => handleAction('suspend')}
               disabled={actionLoading}
@@ -145,7 +148,7 @@ export default function ServiceDetail() {
               <Power className="w-4 h-4" /> Suspend
             </button>
           )}
-          {service.status === 'suspended' && (
+          {canSuspendServices && service.status === 'suspended' && (
             <button
               onClick={() => handleAction('reactivate')}
               disabled={actionLoading}
@@ -154,7 +157,7 @@ export default function ServiceDetail() {
               <RefreshCw className="w-4 h-4" /> Reactivate
             </button>
           )}
-          {service.status !== 'terminated' && (
+          {canTerminateServices && service.status !== 'terminated' && (
             <button
               onClick={() => handleAction('terminate')}
               disabled={actionLoading}
@@ -352,15 +355,17 @@ export default function ServiceDetail() {
             </div>
           </button>
 
-          <button onClick={handleOpenIpmi} className="flex items-center justify-between rounded-xl border border-border p-3.5 hover:bg-blue-500/10 transition-colors group cursor-pointer">
-            <div className="flex items-center gap-3">
-              <Terminal className="w-5 h-5 text-blue-500 shrink-0" />
-              <div className="text-left">
-                <div className="text-sm font-medium group-hover:text-blue-500 transition-colors">Out-of-Band IPMI / KVM</div>
-                <div className="text-xs text-muted-foreground">Supermicro / ReliableSite BMC Console</div>
+          {canPowerServices && (
+            <button onClick={handleOpenIpmi} className="flex items-center justify-between rounded-xl border border-border p-3.5 hover:bg-blue-500/10 transition-colors group cursor-pointer">
+              <div className="flex items-center gap-3">
+                <Terminal className="w-5 h-5 text-blue-500 shrink-0" />
+                <div className="text-left">
+                  <div className="text-sm font-medium group-hover:text-blue-500 transition-colors">Out-of-Band IPMI / KVM</div>
+                  <div className="text-xs text-muted-foreground">Supermicro / ReliableSite BMC Console</div>
+                </div>
               </div>
-            </div>
-          </button>
+            </button>
+          )}
 
           <button onClick={() => setShowReinstall(true)} className="flex items-center justify-between rounded-xl border border-border p-3.5 hover:bg-red-500/10 transition-colors group cursor-pointer">
             <div className="flex items-center gap-3">

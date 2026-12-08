@@ -38,6 +38,7 @@ import {
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { api } from '../../lib/api';
+import { hasPermission } from '../../lib/auth';
 import { isSafeContentUrl } from '../../lib/url';
 import { useToast } from '../../components/Toast';
 import { TopNav } from '../../components/Layout';
@@ -89,9 +90,13 @@ function slugify(text: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+const SAFE_BLOG_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+
 export default function BlogEdit() {
   const { id } = useParams<{ id: string }>();
   const isNew = id === 'new';
+  const hasValidId = isNew || (Boolean(id) && SAFE_BLOG_ID_RE.test(id!));
+  const canSave = hasPermission(isNew ? 'blog.create' : 'blog.edit');
   const navigate = useNavigate();
   const toast = useToast();
 
@@ -107,9 +112,12 @@ export default function BlogEdit() {
   const [availableTags, setAvailableTags] = useState<string[]>([]);
 
   const [viewMode, setViewMode] = useState<'split' | 'edit' | 'preview'>('split');
-  const [isLoading, setIsLoading] = useState(!isNew);
+  const [isLoading, setIsLoading] = useState(!isNew && hasValidId);
+  const [loadFailed, setLoadFailed] = useState(!isNew && !hasValidId);
   const [isSaving, setIsSaving] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(
+    !isNew && !hasValidId ? 'Invalid blog post identifier.' : null,
+  );
   const [copiedSlug, setCopiedSlug] = useState(false);
   const [showCheatSheet, setShowCheatSheet] = useState(false);
 
@@ -122,28 +130,42 @@ export default function BlogEdit() {
       .catch(() => {});
   }, []);
 
-  // Fetch post if editing existing post
+  // Fetch post if editing existing post (and clear stale loadFailed state when route changes)
   useEffect(() => {
-    if (!isNew && id) {
-      api.get<any>(`/admin/blog/${encodeURIComponent(id)}`)
-        .then(post => {
-          setTitle(post.title || '');
-          setSlug(post.slug || '');
-          setIsSlugManuallyEdited(true);
-          setExcerpt(post.excerpt || '');
-          setImageUrl(post.image_url || '');
-          setStatus(post.status === 'published' ? 'published' : 'draft');
-          setContent(post.content || '');
-          setTags(Array.isArray(post.tags) ? post.tags : []);
-        })
-        .catch(err => {
-          console.error(err);
-          setErrorMsg('Failed to load blog post. It may have been removed.');
-          toast.error('Failed to load blog post');
-        })
-        .finally(() => setIsLoading(false));
+    if (isNew) {
+      setLoadFailed(false);
+      setErrorMsg(null);
+      setIsLoading(false);
+      return;
     }
-  }, [id, isNew]);
+    if (!id || !hasValidId) {
+      setLoadFailed(true);
+      setErrorMsg('Invalid blog post identifier.');
+      setIsLoading(false);
+      return;
+    }
+    setLoadFailed(false);
+    setErrorMsg(null);
+    setIsLoading(true);
+    api.get<any>(`/admin/blog/${encodeURIComponent(id)}`)
+      .then(post => {
+        setTitle(post.title || '');
+        setSlug(post.slug || '');
+        setIsSlugManuallyEdited(true);
+        setExcerpt(post.excerpt || '');
+        setImageUrl(post.image_url || '');
+        setStatus(post.status === 'published' ? 'published' : 'draft');
+        setContent(post.content || '');
+        setTags(Array.isArray(post.tags) ? post.tags : []);
+      })
+      .catch(err => {
+        console.error(err);
+        setLoadFailed(true);
+        setErrorMsg('Failed to load blog post. It may have been removed.');
+        toast.error('Failed to load blog post');
+      })
+      .finally(() => setIsLoading(false));
+  }, [id, isNew, hasValidId]);
 
   // Tag management helpers
   const handleAddTag = (rawTag: string) => {
@@ -405,6 +427,14 @@ export default function BlogEdit() {
 
   // Save / Publish post
   const handleSave = async (explicitStatus?: 'draft' | 'published') => {
+    if (!canSave) {
+      toast.error('Insufficient permissions to save blog posts');
+      return;
+    }
+    if (!isNew && (!hasValidId || loadFailed || !id)) {
+      toast.error('Cannot save until the blog post loads successfully');
+      return;
+    }
     const targetStatus = explicitStatus || status;
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
@@ -458,7 +488,7 @@ export default function BlogEdit() {
         await api.post('/admin/blog', payload);
         toast.success(`Post created successfully as ${targetStatus}!`);
       } else {
-        await api.put(`/admin/blog/${id}`, payload);
+        await api.put(`/admin/blog/${encodeURIComponent(id!)}`, payload);
         toast.success(`Post updated successfully (${targetStatus})!`);
       }
       navigate('/blog');
@@ -568,7 +598,7 @@ export default function BlogEdit() {
 
           <button
             type="button"
-            disabled={isSaving}
+            disabled={isSaving || !canSave || loadFailed}
             onClick={() => handleSave('draft')}
             className="px-3.5 py-1.5 text-xs border border-border text-foreground hover:bg-muted/50 rounded-lg transition-colors font-medium flex items-center gap-1.5 disabled:opacity-50"
           >
@@ -578,7 +608,7 @@ export default function BlogEdit() {
 
           <button
             type="button"
-            disabled={isSaving}
+            disabled={isSaving || !canSave || loadFailed}
             onClick={() => handleSave('published')}
             className="px-4 py-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-lg shadow-sm transition-colors flex items-center gap-1.5 disabled:opacity-50"
           >
