@@ -5,6 +5,7 @@ import { Plus, ArrowLeft, Server, LifeBuoy, ExternalLink, Ban, Play, Shield, Mai
 import { useApi } from '../lib/hooks';
 import { api } from '../lib/api';
 import { hasPermission } from '../lib/auth';
+import { CustomerDiscordCard } from '../components/CustomerDiscordCard';
 import { useToast } from '../components/Toast';
 import { HelpTooltip } from '../components/HelpTooltip';
 import type { Customer, Service, Ticket, ActivityLog, Role, Invoice } from '../lib/types';
@@ -726,6 +727,8 @@ function CustomerDetail() {
           </button>
         )}
       </div>
+
+      <CustomerDiscordCard customerId={customer.id} canEdit={canEdit} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
         <div className="rounded-2xl border border-border bg-card shadow-xs p-5 flex flex-col justify-between">

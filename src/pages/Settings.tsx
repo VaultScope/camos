@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { useToast } from '../components/Toast';
 import { HelpTooltip } from '../components/HelpTooltip';
 import type { Setting } from '../lib/types';
+import { DiscordRolesSettings, type DiscordSettingsValues } from '../components/DiscordRolesSettings';
 
 const SECRET_SETTING_KEYS = [
   'smtpPass',
@@ -15,6 +16,8 @@ const SECRET_SETTING_KEYS = [
   'pelican_app_api_key',
   'pelican_client_api_key',
   'cloudflare_api_token',
+  'discord_client_secret',
+  'discord_bot_token',
 ] as const;
 
 type SecretSettingKey = (typeof SECRET_SETTING_KEYS)[number];
@@ -115,6 +118,13 @@ export default function Settings() {
     cloudflare_zone_id: '',
     cloudflare_target_ip: '176.9.0.167',
     custom_domain: '',
+    discord_enabled: false,
+    discord_client_id: '',
+    discord_client_secret: '',
+    discord_bot_token: '',
+    discord_guild_id: '',
+    discord_partner_role_id: '',
+    discord_verified_customer_role_id: '',
   });
   const [pelicanStatus, setPelicanStatus] = useState<any>(null);
   const [testingPelican, setTestingPelican] = useState(false);
@@ -865,6 +875,11 @@ export default function Settings() {
               </div>
             </div>
           </section>
+          <DiscordRolesSettings
+            values={settings as unknown as DiscordSettingsValues}
+            configuredSecrets={configuredSecrets}
+            onChange={(key, value) => update(key, value)}
+          />
           <section className={sectionCls}>
             <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-4">Domain Settings</h3>
             <div>
