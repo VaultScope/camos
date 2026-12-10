@@ -3,6 +3,7 @@ import { Page } from '../components/Layout';
 import { ArrowRight, Bell, CreditCard, ExternalLink, LifeBuoy, Plus, TrendingUp, CheckCircle2, Clock } from 'lucide-react';
 import { useApi } from '../lib/hooks';
 import { HelpTooltip } from '../components/HelpTooltip';
+import { PricingUpdates } from '../components/PricingUpdates';
 
 interface DashboardStats {
   active_services: number;
@@ -151,6 +152,8 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+
+      <PricingUpdates />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 mb-6">
         <div className="lg:col-span-2 rounded-2xl border border-border bg-card shadow-xs overflow-hidden">

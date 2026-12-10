@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Routes, Route, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Page } from '../components/Layout';
 import {
@@ -1692,6 +1692,19 @@ function ProductsList() {
     setEditPlan({ id: p.id, ...toFormData(p) });
     setIsModalOpen(true);
   };
+
+  // Deep link from the dashboard's pricing updates: /products?edit=<id> opens that product once.
+  const [listParams, setListParams] = useSearchParams();
+  const editId = listParams.get('edit');
+  useEffect(() => {
+    if (!editId || !products) return;
+    const target = products.find((p) => p.id === editId);
+    if (target) openEditModal(target);
+    const next = new URLSearchParams(listParams);
+    next.delete('edit');
+    setListParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId, products]);
 
   const syncStock = async (id: string) => {
     try {
