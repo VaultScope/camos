@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Copy, RefreshCw, Upload, XCircle } from 'lucide-react';
+import { CheckCircle2, Copy, RefreshCw, Stethoscope, Upload, XCircle } from 'lucide-react';
 import { api } from '../lib/api';
 import { useToast } from './Toast';
 
@@ -31,10 +31,19 @@ export interface DiscordStatus {
   fields: { key: string; name: string; description: string }[];
 }
 
+export interface SetupCheck {
+  id: string;
+  label: string;
+  ok: boolean;
+  detail: string;
+}
+
 interface Props {
   values: DiscordSettingsValues;
   configuredSecrets: Record<string, boolean>;
   onChange: (key: keyof DiscordSettingsValues, value: string | boolean) => void;
+  /** Changes after every settings save, so the status is read again. */
+  refreshKey?: number;
 }
 
 const inputCls =
@@ -77,10 +86,11 @@ function CopyField({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function DiscordRolesSettings({ values, configuredSecrets, onChange }: Props) {
+export function DiscordRolesSettings({ values, configuredSecrets, onChange, refreshKey = 0 }: Props) {
   const toast = useToast();
   const [status, setStatus] = useState<DiscordStatus | null>(null);
-  const [busy, setBusy] = useState<'' | 'register' | 'sync'>('');
+  const [busy, setBusy] = useState<'' | 'register' | 'sync' | 'check'>('');
+  const [checks, setChecks] = useState<SetupCheck[] | null>(null);
 
   const load = useCallback(() => {
     api
@@ -88,7 +98,27 @@ export function DiscordRolesSettings({ values, configuredSecrets, onChange }: Pr
       .then((s) => setStatus(s && Array.isArray(s.fields) && typeof s.redirect_uri === 'string' ? s : null))
       .catch(() => setStatus(null));
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+    if (refreshKey === 0) return;
+    // The server registers the linked-role fields right after a save; read the result.
+    const t = window.setTimeout(load, 2500);
+    return () => window.clearTimeout(t);
+  }, [load, refreshKey]);
+
+  const runCheck = async () => {
+    setBusy('check');
+    try {
+      const res = await api.post<{ ok: boolean; checks: SetupCheck[] }>('/admin/discord/check', {});
+      setChecks(Array.isArray(res?.checks) ? res.checks : []);
+      if (res?.ok) toast.success('Discord setup looks good');
+      load();
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not check the setup');
+    } finally {
+      setBusy('');
+    }
+  };
 
   const register = async () => {
     setBusy('register');
@@ -224,7 +254,7 @@ export function DiscordRolesSettings({ values, configuredSecrets, onChange }: Pr
             </ul>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={btnCls} onClick={register} disabled={busy !== '' || !status?.client_id_set || !status?.bot_token_set}>
+            <button type="button" className={btnCls} onClick={register} disabled={busy !== ''}>
               <Upload className="w-3.5 h-3.5" />
               {busy === 'register' ? 'Registering…' : status?.metadata_registered_at ? 'Register again' : 'Register on Discord'}
             </button>
@@ -232,8 +262,40 @@ export function DiscordRolesSettings({ values, configuredSecrets, onChange }: Pr
               <RefreshCw className="w-3.5 h-3.5" />
               {busy === 'sync' ? 'Resyncing…' : 'Resync all linked accounts'}
             </button>
-            <span className="text-[11px] text-muted-foreground">Save settings first. Accounts also resync every 10 minutes.</span>
+            <span className="text-[11px] text-muted-foreground">Fields are registered automatically after saving. Accounts resync every 10 minutes.</span>
           </div>
+        </div>
+
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h4 className="text-xs font-semibold">5. Check with Discord</h4>
+            <button type="button" className={btnCls} onClick={runCheck} disabled={busy !== ''}>
+              <Stethoscope className="w-3.5 h-3.5" />
+              {busy === 'check' ? 'Checking…' : 'Check setup'}
+            </button>
+          </div>
+          {checks && (
+            <ul className="rounded-xl border border-border bg-background divide-y divide-border text-xs" aria-label="Setup checks">
+              {checks.map((c) => (
+                <li key={c.id} className="flex items-start gap-2 px-3 py-2">
+                  {c.ok ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0 text-emerald-500" aria-label="OK" />
+                  ) : (
+                    <XCircle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-destructive" aria-label="Needs attention" />
+                  )}
+                  <span className="min-w-0">
+                    <span className="font-medium">{c.label}</span>
+                    {!c.ok && c.detail && <span className="block text-muted-foreground mt-0.5 break-words">{c.detail}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!checks && (
+            <p className="text-[11px] text-muted-foreground">
+              Asks Discord whether the bot token, secret, URLs, linked-role fields, bot permissions and role order are right.
+            </p>
+          )}
         </div>
 
         {status && (

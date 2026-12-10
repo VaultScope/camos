@@ -19,12 +19,41 @@ describe('Layout Components', () => {
       // Main sections
       expect(screen.getByText('Dashboard')).toBeInTheDocument();
       expect(screen.getByText('Customers')).toBeInTheDocument();
-      expect(screen.getByText('Infrastructure')).toBeInTheDocument();
+      expect(screen.getByText('Operations')).toBeInTheDocument();
+      expect(screen.getByText('Administration')).toBeInTheDocument();
 
       // Some specific links
       expect(screen.getByText('Accounts')).toBeInTheDocument();
       expect(screen.getAllByText('Billing').length).toBeGreaterThan(0);
       expect(screen.getAllByText('Services').length).toBeGreaterThan(0);
+    });
+
+    it('opens the group of the current page and marks the page', () => {
+      render(
+        <MemoryRouter initialEntries={['/settings/discord']}>
+          <Sidebar />
+        </MemoryRouter>
+      );
+      const settingsToggle = screen.getByRole('button', { name: /^Settings/ });
+      expect(settingsToggle.getAttribute('aria-expanded')).toBe('true');
+      const current = screen.getByRole('link', { name: 'Discord' });
+      expect(current.getAttribute('aria-current')).toBe('page');
+      // Other groups stay closed and their links are out of the tab order.
+      const billing = screen.getByRole('button', { name: /^Billing/ });
+      expect(billing.getAttribute('aria-expanded')).toBe('false');
+      expect(screen.getByText('Invoices').closest('[inert]')).not.toBeNull();
+      fireEvent.click(billing);
+      expect(billing.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('marks only the most specific sub-item', () => {
+      render(
+        <MemoryRouter initialEntries={['/tickets/new']}>
+          <Sidebar />
+        </MemoryRouter>
+      );
+      expect(screen.getByRole('link', { name: 'New Ticket' }).getAttribute('aria-current')).toBe('page');
+      expect(screen.getByRole('link', { name: 'All Tickets' }).getAttribute('aria-current')).toBeNull();
     });
 
     it('fails closed on missing claims role instead of defaulting to Owner', () => {

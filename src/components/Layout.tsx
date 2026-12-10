@@ -38,6 +38,7 @@ import { api } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import { isSafeHttpUrl } from '../lib/url';
 import { prefetchRoute } from '../lib/routePrefetch';
+import { SETTINGS_SECTIONS } from '../lib/settingsSections';
 import type { InternalTool, Role, Staff } from '../lib/types';
 import { CommandPalette } from './CommandPalette';
 import { useExplainMode } from './HelpTooltip';
@@ -89,6 +90,20 @@ export function MobileNavProvider({ children }: { children: React.ReactNode }) {
   return <MobileNavContext.Provider value={value}>{children}</MobileNavContext.Provider>;
 }
 
+function pathMatches(path: string, pathname: string) {
+  return pathname === path || (path !== '/' && pathname.startsWith(`${path}/`));
+}
+
+/** A sub-item is active on its own path, or below it unless a more specific sibling matches. */
+function isSubItemActive(path: string, pathname: string, siblings: Array<{ path: string }>) {
+  if (!pathMatches(path, pathname)) return false;
+  return !siblings.some((s) => s.path !== path && s.path.length > path.length && pathMatches(s.path, pathname));
+}
+
+function isNavItemActive(link: { path: string; subItems?: Array<{ path: string }> }, pathname: string) {
+  return pathMatches(link.path, pathname) || Boolean(link.subItems?.some((s) => pathMatches(s.path, pathname)));
+}
+
 export const SidebarItem = memo(function SidebarItem({
   link,
   location,
@@ -102,9 +117,7 @@ export const SidebarItem = memo(function SidebarItem({
   onToggle: () => void;
   onNavigate?: () => void;
 }) {
-  const isActive =
-    location.pathname === link.path ||
-    (link.path !== '/' && location.pathname.startsWith(link.path));
+  const isActive = isNavItemActive(link, location.pathname);
 
   const handlePrefetch = () => {
     if (link.path) prefetchRoute(link.path);
@@ -116,9 +129,10 @@ export const SidebarItem = memo(function SidebarItem({
         <button
           type="button"
           onClick={onToggle}
+          aria-expanded={isExpanded}
           onMouseEnter={handlePrefetch}
           onFocus={handlePrefetch}
-          className={`w-full flex items-center justify-between px-3.5 py-2.5 text-sm rounded-xl transition-colors duration-150 cursor-pointer ${
+          className={`w-full flex items-center justify-between px-3 py-2 text-sm rounded-xl transition-colors duration-150 cursor-pointer ${
             isActive
               ? 'bg-foreground/[0.08] font-medium text-foreground shadow-2xs'
               : 'text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground'
@@ -140,7 +154,7 @@ export const SidebarItem = memo(function SidebarItem({
           onClick={onNavigate}
           onMouseEnter={handlePrefetch}
           onFocus={handlePrefetch}
-          className={`flex items-center justify-between px-3.5 py-2.5 text-sm rounded-xl transition-colors duration-150 ${
+          className={`flex items-center justify-between px-3 py-2 text-sm rounded-xl transition-colors duration-150 ${
             isActive
               ? 'bg-foreground/[0.08] font-medium text-foreground shadow-2xs'
               : 'text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground'
@@ -160,15 +174,17 @@ export const SidebarItem = memo(function SidebarItem({
 
       {link.subItems && (
         <div
+          inert={!isExpanded}
           className={`overflow-hidden transition-[max-height,opacity] duration-150 ease-out ${
             isExpanded ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'
           }`}
         >
           <div className="ml-5 pl-3 border-l border-border/80 py-1 my-1 space-y-0.5">
             {link.subItems.map((sub: any) => {
-              const isSubActive = location.pathname === sub.path;
+              const isSubActive = isSubItemActive(sub.path, location.pathname, link.subItems);
               return (
                 <Link
+                  aria-current={isSubActive ? 'page' : undefined}
                   key={sub.name}
                   to={sub.path}
                   onClick={onNavigate}
@@ -204,6 +220,7 @@ export function Sidebar() {
   useEffect(() => {
     close();
   }, [location.pathname, close]);
+
 
   const claims = getStoredClaims();
   const currentRole = roles?.find((r) => r.name === (myProfile?.role_name || claims?.role));
@@ -261,10 +278,6 @@ export function Sidebar() {
       ],
     },
     {
-      label: 'Content',
-      items: [{ name: 'Blog', path: '/blog', icon: FileText, permission: 'blog.view' }],
-    },
-    {
       label: 'Customers',
       items: [
         { name: 'Accounts', path: '/customers', icon: Users, permission: 'customers.view' },
@@ -279,18 +292,19 @@ export function Sidebar() {
             { name: 'Departments', path: '/tickets/departments', permission: 'tickets.manage' },
           ],
         },
+        { name: 'Partners', path: '/partners', icon: Sparkles, permission: 'products.view' },
       ],
     },
     {
-      label: 'Commerce',
+      label: 'Sales',
       items: [
         {
           name: 'Billing',
           path: '/billing',
           icon: DollarSign,
           subItems: [
-            { name: 'Insights', path: '/billing/insights', permission: 'billing.view' },
             { name: 'Invoices', path: '/billing/invoices', permission: 'invoices.view' },
+            { name: 'Insights', path: '/billing/insights', permission: 'billing.view' },
             { name: 'Automations', path: '/billing/automations', permission: 'billing.manage' },
             { name: 'Tax Rates', path: '/billing/tax-rates', permission: 'tax.manage' },
           ],
@@ -303,14 +317,14 @@ export function Sidebar() {
             { name: 'All Products', path: '/products', permission: 'products.view' },
             { name: 'New Product', path: '/products/new', permission: 'products.create' },
             { name: 'Insights', path: '/products/insights', permission: 'products.view' },
+            { name: 'Order Forms', path: '/forms', permission: 'forms.manage' },
           ],
         },
         { name: 'Coupons', path: '/coupons', icon: Tag, permission: 'coupons.manage' },
-        { name: 'Partners', path: '/partners', icon: Sparkles, permission: 'products.view' },
       ],
     },
     {
-      label: 'Infrastructure',
+      label: 'Operations',
       items: [
         {
           name: 'Services',
@@ -321,13 +335,20 @@ export function Sidebar() {
             { name: 'New Service', path: '/services/new', permission: 'services.manage' },
           ],
         },
-        { name: 'Providers', path: '/providers', icon: Cloud, permission: 'products.view' },
         { name: 'Provisioning Queue', path: '/jobs', icon: ListTree, permission: 'jobs.view' },
-        { name: 'Service Forms', path: '/forms', icon: FileText, permission: 'forms.manage' },
+        { name: 'Providers', path: '/providers', icon: Cloud, permission: 'products.view' },
       ],
     },
     {
-      label: 'System',
+      label: 'Content & Email',
+      items: [
+        { name: 'Blog', path: '/blog', icon: FileText, permission: 'blog.view' },
+        { name: 'Email Templates', path: '/email-templates', icon: MailOpen, permission: 'templates.manage' },
+        { name: 'Email Logs', path: '/email-logs', icon: Mail, permission: 'email_logs.view' },
+      ],
+    },
+    {
+      label: 'Administration',
       items: [
         {
           name: 'Staff & RBAC',
@@ -339,11 +360,19 @@ export function Sidebar() {
             { name: 'My Account', path: '/staff/account' },
           ],
         },
-        { name: 'Email Templates', path: '/email-templates', icon: MailOpen, permission: 'templates.manage' },
-        { name: 'Email Logs', path: '/email-logs', icon: Mail, permission: 'email_logs.view' },
         { name: 'Activity Log', path: '/activity', icon: History, permission: 'activity.view' },
         { name: 'Webhooks', path: '/webhooks', icon: Webhook, permission: 'webhooks.view' },
-        { name: 'Settings', path: '/settings', icon: Settings, permission: 'settings.manage' },
+        {
+          name: 'Settings',
+          path: '/settings',
+          icon: Settings,
+          permission: 'settings.manage',
+          subItems: SETTINGS_SECTIONS.map((sec) => ({
+            name: sec.label,
+            path: `/settings/${sec.id}`,
+            permission: 'settings.manage',
+          })),
+        },
       ],
     },
   ];
@@ -361,6 +390,15 @@ export function Sidebar() {
         .filter((item) => !item.subItems || item.subItems.length > 0),
     }))
     .filter((section) => section.items.length > 0);
+
+  // Open the group that holds the current page.
+  const activeGroup =
+    sections.flatMap((sec) => sec.items).find((item) => item.subItems && isNavItemActive(item, location.pathname))?.name ?? null;
+  const [openedFor, setOpenedFor] = useState<string | null>(null);
+  if (activeGroup !== openedFor) {
+    setOpenedFor(activeGroup);
+    if (activeGroup) setExpandedItem(activeGroup);
+  }
 
   return (
     <>

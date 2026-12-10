@@ -108,7 +108,7 @@ export default function App() {
                               <Route path="/staff/*" element={<Staff />} />
                               <Route path="/activity" element={<ActivityLog />} />
                               <Route path="/notifications" element={<Notifications />} />
-                              <Route path="/settings" element={<Settings />} />
+                              <Route path="/settings/:section?" element={<Settings />} />
                               <Route path="/reports" element={<Reports />} />
                               <Route path="/email-templates" element={<EmailTemplates />} />
                               <Route path="/internal-tools" element={<InternalTools />} />

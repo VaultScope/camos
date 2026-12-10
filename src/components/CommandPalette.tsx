@@ -25,12 +25,13 @@ import {
 import { useExplainMode } from './HelpTooltip';
 import { prefetchRoute } from '../lib/routePrefetch';
 import { hasPermission } from '../lib/auth';
+import { SETTINGS_SECTIONS } from '../lib/settingsSections';
 
 interface CommandItem {
   id: string;
   name: string;
   description: string;
-  category: 'Pages' | 'Actions' | 'Tools';
+  category: 'Pages' | 'Settings' | 'Actions' | 'Tools';
   path?: string;
   icon: React.ComponentType<{ className?: string }>;
   action?: () => void;
@@ -60,19 +61,32 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
       { id: 'customers', name: 'Customer Accounts', description: 'Client profiles, emails, impersonation & services', category: 'Pages', path: '/customers', icon: Users, keywords: ['users', 'clients', 'impersonate'], permission: 'customers.view', shortcut: 'G C' },
       { id: 'tickets', name: 'Support Tickets', description: 'Customer tickets & helpdesk', category: 'Pages', path: '/tickets', icon: LifeBuoy, keywords: ['support', 'messages', 'help'], permission: 'tickets.view', shortcut: 'G T' },
       { id: 'billing', name: 'Billing & Invoices', description: 'Manage invoices, automations & tax rates', category: 'Pages', path: '/billing/invoices', icon: DollarSign, keywords: ['invoices', 'stripe', 'payments'], permission: 'invoices.view', shortcut: 'G I' },
+      { id: 'partners', name: 'Partners', description: 'Partner programs and campaigns', category: 'Pages', path: '/partners', icon: Users, keywords: ['affiliate', 'discord'], permission: 'products.view' },
+      { id: 'providers', name: 'Providers', description: 'Hetzner, ReliableSite, Pelican sync and costs', category: 'Pages', path: '/providers', icon: Server, keywords: ['hetzner', 'reliablesite', 'pelican', 'costs'], permission: 'products.view' },
+      { id: 'webhooks', name: 'Webhooks', description: 'Outbound event webhooks', category: 'Pages', path: '/webhooks', icon: ExternalLink, permission: 'webhooks.view' },
       { id: 'billing-insights', name: 'Billing Insights', description: 'Revenue, Stripe balance, and profit analytics', category: 'Pages', path: '/billing/insights', icon: BarChart3, keywords: ['stripe', 'profit', 'analytics'], permission: 'billing.view' },
       { id: 'tax-rates', name: 'Tax Rates', description: 'Configure EU VAT and regional tax rules', category: 'Pages', path: '/billing/tax-rates', icon: DollarSign, keywords: ['vat', 'tax'], permission: 'tax.manage' },
       { id: 'products', name: 'Product Catalog', description: 'Configure compute, storage & retail plans', category: 'Pages', path: '/products', icon: HardDrive, keywords: ['plans', 'pricing', 'hardware'], permission: 'products.view', shortcut: 'G P' },
       { id: 'coupons', name: 'Coupons & Promos', description: 'Discount codes and incentives', category: 'Pages', path: '/coupons', icon: Tag, keywords: ['discounts', 'promotions'], permission: 'coupons.manage' },
       { id: 'services', name: 'Active Services', description: 'Provisioned cloud & dedicated servers', category: 'Pages', path: '/services', icon: Server, keywords: ['instances', 'vps', 'dedicated', 'sftp'], permission: 'services.view', shortcut: 'G S' },
       { id: 'jobs', name: 'Provisioning Queue', description: 'Background job worker execution status', category: 'Pages', path: '/jobs', icon: ListTree, keywords: ['queue', 'tasks', 'workers'], permission: 'jobs.view' },
-      { id: 'forms', name: 'Service Forms', description: 'Dynamic order form builders', category: 'Pages', path: '/forms', icon: FileText, permission: 'forms.manage' },
+      { id: 'forms', name: 'Order Forms', description: 'Dynamic order form builders', category: 'Pages', path: '/forms', icon: FileText, permission: 'forms.manage' },
       { id: 'staff', name: 'Staff & RBAC', description: 'Team members, roles and permissions', category: 'Pages', path: '/staff', icon: Shield, keywords: ['roles', 'permissions', 'admin'], permission: 'staff.view', shortcut: 'G R' },
       { id: 'email-tpl', name: 'Email Templates', description: 'Transactional email designs', category: 'Pages', path: '/email-templates', icon: MailOpen, permission: 'templates.manage' },
       { id: 'email-logs', name: 'Email Logs', description: 'Audit history of outbound mail', category: 'Pages', path: '/email-logs', icon: Mail, permission: 'email_logs.view' },
       { id: 'activity', name: 'Activity Log', description: 'Platform audit trails & staff actions', category: 'Pages', path: '/activity', icon: History, keywords: ['audit', 'history'], permission: 'activity.view', shortcut: 'G A' },
       { id: 'blog', name: 'Blog Articles', description: 'Editorial and release news', category: 'Pages', path: '/blog', icon: FileText, permission: 'blog.view' },
       { id: 'settings', name: 'System Settings', description: 'Platform credentials & environment', category: 'Pages', path: '/settings', icon: Settings, permission: 'settings.manage', shortcut: 'G X' },
+      ...SETTINGS_SECTIONS.map((sec) => ({
+        id: `settings-${sec.id}`,
+        name: `Settings: ${sec.label}`,
+        description: sec.description,
+        category: 'Settings' as const,
+        path: `/settings/${sec.id}`,
+        icon: sec.icon,
+        keywords: ['settings', sec.id],
+        permission: 'settings.manage',
+      })),
 
       // Actions
       { id: 'act-prov', name: 'Provision New Service', description: 'Manually allocate a server or storage account', category: 'Actions', path: '/services/new', icon: Plus, permission: 'services.manage' },

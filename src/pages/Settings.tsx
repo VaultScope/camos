@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect, useMemo } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { Page } from '../components/Layout';
-import { Save, Send } from 'lucide-react';
+import { Save, Send, Undo2 } from 'lucide-react';
+import { SETTINGS_SECTIONS, type SettingsSectionId } from '../lib/settingsSections';
 import { api } from '../lib/api';
 import { useToast } from '../components/Toast';
 import { HelpTooltip } from '../components/HelpTooltip';
@@ -35,6 +36,7 @@ function isMaskedSecretPlaceholder(value: unknown): boolean {
   return false;
 }
 
+
 const inputCls =
   'w-full rounded-xl border border-border bg-background p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50 transition-colors';
 const monoInputCls = `${inputCls} font-mono`;
@@ -46,6 +48,14 @@ export default function Settings() {
   const [loadError, setLoadError] = useState('');
   const [configuredSecrets, setConfiguredSecrets] = useState<Record<string, boolean>>({});
   const [dirtySecrets, setDirtySecrets] = useState<Record<string, boolean>>({});
+  const [loadedKeys, setLoadedKeys] = useState<Set<string>>(() => new Set());
+  const [baseline, setBaseline] = useState<Record<string, unknown>>({});
+  const [saving, setSaving] = useState(false);
+  const [saveCount, setSaveCount] = useState(0);
+  const { section: sectionParam } = useParams();
+  const section: SettingsSectionId = SETTINGS_SECTIONS.some((s) => s.id === sectionParam)
+    ? (sectionParam as SettingsSectionId)
+    : 'company';
   const toast = useToast();
   const [settings, setSettings] = useState({
     companyName: '',
@@ -175,7 +185,12 @@ export default function Settings() {
       });
       setConfiguredSecrets(configured);
       setDirtySecrets({});
-      setSettings((prev) => ({ ...prev, ...mapped }));
+      setLoadedKeys(new Set(data.map((s) => s.key)));
+      setSettings((prev) => {
+        const next = { ...prev, ...mapped };
+        setBaseline(next);
+        return next;
+      });
       setLoading(false);
     }).catch((e: unknown) => {
       setLoadError(e instanceof Error ? e.message : 'Unknown error');
@@ -183,9 +198,40 @@ export default function Settings() {
     });
   }, []);
 
+  const changedKeys = useMemo(
+    () =>
+      Object.keys(settings).filter((key) => {
+        if (isSecretSettingKey(key)) return Boolean(dirtySecrets[key]);
+        return JSON.stringify((settings as Record<string, unknown>)[key]) !== JSON.stringify(baseline[key]);
+      }),
+    [settings, baseline, dirtySecrets],
+  );
+  const unsaved = changedKeys.length;
+
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+
+  const discard = () => {
+    setSettings((prev) => ({ ...prev, ...(baseline as typeof prev) }));
+    setSettings((prev) => {
+      const next = { ...prev };
+      SECRET_SETTING_KEYS.forEach((k) => {
+        if (k in next) (next as Record<string, unknown>)[k] = '';
+      });
+      return next;
+    });
+    setDirtySecrets({});
+  };
+
   const handleSave = () => {
     // Never save defaults over real values when the current settings failed to load.
-    if (loadError) return;
+    if (loadError || saving) return;
     const updatedSecretKeys: string[] = [];
     const entries = Object.entries(settings)
       .filter(([key, value]) => {
@@ -199,19 +245,29 @@ export default function Settings() {
           if (shouldSend) updatedSecretKeys.push(key);
           return shouldSend;
         }
-        return true;
+        // Changed values, plus defaults that were never stored.
+        return changedKeys.includes(key) || !loadedKeys.has(key);
       })
       .map(([key, value]) => ({ key, value }));
 
+    if (entries.length === 0) {
+      toast.success('Nothing to save');
+      return;
+    }
+    setSaving(true);
     api.put('/admin/settings', entries)
       .then(() => {
         setSaved(true);
+        setSaveCount((n) => n + 1);
+        setLoadedKeys((prev) => new Set([...prev, ...entries.map((e) => e.key)]));
+        const nextBaseline: Record<string, unknown> = { ...settings };
         if (updatedSecretKeys.length > 0) {
           setConfiguredSecrets((prev) => {
             const next = { ...prev };
             updatedSecretKeys.forEach((k) => { next[k] = true; });
             return next;
           });
+          updatedSecretKeys.forEach((k) => { nextBaseline[k] = ''; });
           setSettings((prev) => {
             const next = { ...prev };
             updatedSecretKeys.forEach((k) => {
@@ -219,13 +275,16 @@ export default function Settings() {
             });
             return next;
           });
-          setDirtySecrets({});
         }
+        setBaseline(nextBaseline);
+        setDirtySecrets({});
+        toast.success(`Saved ${entries.length} setting${entries.length === 1 ? '' : 's'}`);
         setTimeout(() => setSaved(false), 2000);
       })
       .catch((err: any) => {
         toast.error(err?.message || 'Failed to save settings');
-      });
+      })
+      .finally(() => setSaving(false));
   };
 
   const update = (key: string, value: any) => {
@@ -248,17 +307,34 @@ export default function Settings() {
 
   return (
     <Page title="Global Settings" requiredPermission="settings.manage">
-      <div className="max-w-4xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 border-b border-border pb-5">
-          <p className="text-sm text-muted-foreground">System-wide configuration for CAMOS and VaultScope.</p>
-          <button
-            onClick={handleSave}
-            disabled={Boolean(loadError)}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm bg-foreground text-background font-medium hover:bg-foreground/90 transition-colors cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Save className="w-4 h-4" /> {saved ? 'Saved' : 'Save Changes'}
-          </button>
-        </div>
+      <div className="grid grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)] gap-6 max-w-6xl">
+        <nav aria-label="Settings sections" className="lg:sticky lg:top-4 self-start">
+          <ul className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0 -mx-1 px-1">
+            {SETTINGS_SECTIONS.map((s) => {
+              const Icon = s.icon;
+              const active = s.id === section;
+              return (
+                <li key={s.id} className="shrink-0">
+                  <Link
+                    to={`/settings/${s.id}`}
+                    aria-current={active ? 'page' : undefined}
+                    className={`flex items-start gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors ${
+                      active ? 'bg-foreground/[0.07] text-foreground font-medium' : 'text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block whitespace-nowrap">{s.label}</span>
+                      <span className="hidden lg:block text-[11px] font-normal text-muted-foreground leading-snug">{s.description}</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        <div className="min-w-0">
         {loadError && (
           <div role="alert" className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400 flex items-center justify-between gap-3">
             <span>Could not load the current settings ({loadError}). Saving is disabled so defaults never overwrite real values.</span>
@@ -267,6 +343,8 @@ export default function Settings() {
         )}
 
         <div className="space-y-6">
+          {section === 'company' && (
+          <>
           {/* Company */}
           <section className={sectionCls}>
             <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-4">Company</h3>
@@ -297,7 +375,11 @@ export default function Settings() {
               </div>
             </div>
           </section>
+          </>
+          )}
 
+          {section === 'company' && (
+          <>
           {/* Address */}
           <section className={sectionCls}>
             <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-2">Address</h3>
@@ -355,7 +437,11 @@ export default function Settings() {
               </div>
             </div>
           </section>
+          </>
+          )}
 
+          {section === 'company' && (
+          <>
           {/* Legal & Registration */}
           <section className={sectionCls}>
             <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-4">Legal & Registration</h3>
@@ -382,7 +468,11 @@ export default function Settings() {
               </div>
             </div>
           </section>
+          </>
+          )}
 
+          {section === 'storefront' && (
+          <>
           {/* Localization */}
           <section className={sectionCls}>
             <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-4">Localization</h3>
@@ -426,7 +516,11 @@ export default function Settings() {
               </div>
             </div>
           </section>
+          </>
+          )}
 
+          {section === 'email' && (
+          <>
           {/* Email */}
           <section className={sectionCls}>
             <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-4 flex items-center gap-2">
@@ -478,7 +572,11 @@ export default function Settings() {
               </button>
             </div>
           </section>
+          </>
+          )}
 
+          {section === 'billing' && (
+          <>
           {/* Billing */}
           <section className={sectionCls}>
             <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-4">Billing & Tax</h3>
@@ -572,7 +670,11 @@ export default function Settings() {
               </div>
             </div>
           </section>
+          </>
+          )}
 
+          {section === 'billing' && (
+          <>
           {/* Bank Details */}
           <section className={sectionCls}>
             <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-2">Bank Details</h3>
@@ -600,7 +702,11 @@ export default function Settings() {
               </div>
             </div>
           </section>
+          </>
+          )}
 
+          {section === 'storefront' && (
+          <>
           {/* Branding */}
           <section className={sectionCls}>
             <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-4">Branding</h3>
@@ -622,7 +728,11 @@ export default function Settings() {
               </div>
             </div>
           </section>
+          </>
+          )}
 
+          {section === 'storefront' && (
+          <>
           {/* Support & Legal */}
           <section className={sectionCls}>
             <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-4">Support & Legal</h3>
@@ -663,7 +773,11 @@ export default function Settings() {
               </div>
             </div>
           </section>
+          </>
+          )}
 
+          {section === 'security' && (
+          <>
           {/* Automation */}
           <section className={sectionCls}>
             <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-4">Automation & Thresholds</h3>
@@ -684,7 +798,11 @@ export default function Settings() {
               </div>
             </div>
           </section>
+          </>
+          )}
 
+          {section === 'security' && (
+          <>
           {/* Security */}
           <section className={sectionCls}>
             <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-4">Security</h3>
@@ -702,12 +820,16 @@ export default function Settings() {
               </div>
             </div>
           </section>
+          </>
+          )}
 
+          {section === 'ocd' && (
+          <>
           {/* Pelican Panel (OCD Container Engine) */}
           <section className={sectionCls}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border pb-2.5 mb-3">
               <div>
-                <h3 className="text-sm font-semibold">Pelican Panel Integration (VaultScope OCD — ocd.vaultscope.de)</h3>
+                <h3 className="text-sm font-semibold">Pelican Panel</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Application API &amp; Client API credentials for automated container provisioning, database creation, and lifecycle control on <code>https://ocd.vaultscope.de</code>.
                 </p>
@@ -875,18 +997,58 @@ export default function Settings() {
               </div>
             </div>
           </section>
+          </>
+          )}
+          {section === 'discord' && (
+          <>
+          {/* Discord */}
           <DiscordRolesSettings
             values={settings as unknown as DiscordSettingsValues}
             configuredSecrets={configuredSecrets}
             onChange={(key, value) => update(key, value)}
+            refreshKey={saveCount}
           />
+          </>
+          )}
+          {section === 'storefront' && (
+          <>
+          {/* Domain */}
           <section className={sectionCls}>
-            <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-4">Domain Settings</h3>
+            <h3 className="text-sm font-semibold border-b border-border pb-2.5 mb-4">Storefront Domain</h3>
             <div>
               <label className="block text-xs font-medium text-muted-foreground uppercase mb-1.5">Custom Storefront Domain</label>
               <input type="text" value={settings.custom_domain} onChange={e => update('custom_domain', e.target.value)} className={monoInputCls} placeholder="vaultscope.de" />
             </div>
           </section>
+          </>
+          )}
+        </div>
+
+        <div className="sticky bottom-4 z-10 mt-6">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/95 backdrop-blur px-4 py-3 shadow-lg">
+            <span className={`text-sm ${unsaved ? 'text-foreground' : 'text-muted-foreground'}`} aria-live="polite">
+              {unsaved ? `${unsaved} unsaved change${unsaved === 1 ? '' : 's'}` : saved ? 'All changes saved' : 'No unsaved changes'}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={discard}
+                disabled={!unsaved || saving}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm border border-border hover:bg-muted transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Undo2 className="w-4 h-4" /> Discard
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={Boolean(loadError) || saving}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm bg-foreground text-background font-medium hover:bg-foreground/90 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Save className="w-4 h-4" /> {saving ? 'Saving…' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
         </div>
       </div>
     </Page>
