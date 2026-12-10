@@ -6,7 +6,7 @@ import { isAuthenticated, loginWithCredentials } from '../lib/auth';
 const DEFAULT_MFA_ENROLLMENT_URL = 'https://vaultscope.de/dashboard/profile/mfa';
 
 function resolveSafeMfaRedirectUrl(rawUrl?: string): string {
-  if (!rawUrl || typeof rawUrl !== 'string') return DEFAULT_MFA_ENROLLMENT_URL;
+  if (!rawUrl || typeof rawUrl !== 'string') return `${DEFAULT_MFA_ENROLLMENT_URL}?from=camos`;
   try {
     const parsed = new URL(rawUrl.trim());
     if (
@@ -16,12 +16,13 @@ function resolveSafeMfaRedirectUrl(rawUrl?: string): string {
       !parsed.password &&
       /^\/(de\/)?dashboard\/profile\/mfa/.test(parsed.pathname)
     ) {
+      parsed.searchParams.set('from', 'camos');
       return parsed.href;
     }
   } catch {
     // fall through to default
   }
-  return DEFAULT_MFA_ENROLLMENT_URL;
+  return `${DEFAULT_MFA_ENROLLMENT_URL}?from=camos`;
 }
 
 export default function Login() {
@@ -57,9 +58,9 @@ export default function Login() {
       navigate('/', { replace: true });
     } catch (err: any) {
       if (err?.mfaEnrollmentRequired) {
-        const targetUrl = resolveSafeMfaRedirectUrl(err?.redirectUrl);
-        setMfaEnrollmentRedirectUrl(targetUrl);
-        window.location.assign(targetUrl);
+        // Explain first; staff open the setup page themselves (in a new tab).
+        setMfaEnrollmentRedirectUrl(resolveSafeMfaRedirectUrl(err?.redirectUrl));
+        setPassword('');
         return;
       }
       if (err?.mfaRequired || err?.message === 'MFA_REQUIRED') {
@@ -88,7 +89,7 @@ export default function Login() {
         </h1>
         <p className="text-sm text-muted-foreground mb-7">
           {mfaEnrollmentRedirectUrl
-            ? 'Two-factor authentication is mandatory for all CAMOS staff accounts. Redirecting you to the VaultScope MFA dashboard...'
+            ? 'Every CAMOS staff account needs two-factor authentication (2FA). It takes about two minutes, and you only do it once.'
             : mfaRequired
               ? 'Enter the 6-digit code from your authenticator app.'
               : 'Enter your credentials to access the admin portal.'}
@@ -101,21 +102,37 @@ export default function Login() {
         )}
 
         {mfaEnrollmentRedirectUrl ? (
-          <div className="w-full flex flex-col gap-3">
+          <div className="w-full flex flex-col gap-4 text-left">
+            <ol className="space-y-3 text-sm" aria-label="How to set up 2FA">
+              {[
+                <>Install an authenticator app on your phone if you don't have one (for example Google Authenticator, Microsoft Authenticator, 1Password or Bitwarden).</>,
+                <>Open the 2FA page on vaultscope.de with the button below. It opens in a new tab, so these steps stay here. Sign in there with the <strong>same email and password</strong> you use for CAMOS.</>,
+                <>Click <strong>Set up 2FA</strong>, scan the QR code with the app, and enter the 6-digit code it shows. Save the recovery codes somewhere safe.</>,
+                <>Come back to this tab, click <strong>I've set up 2FA</strong>, and sign in. CAMOS will then ask for a code from the app each time.</>,
+              ].map((step, i) => (
+                <li key={i} className="flex gap-3">
+                  <span className="shrink-0 w-6 h-6 rounded-full bg-foreground/10 text-foreground text-xs font-semibold flex items-center justify-center">{i + 1}</span>
+                  <span className="text-muted-foreground leading-relaxed">{step}</span>
+                </li>
+              ))}
+            </ol>
             <a
               href={mfaEnrollmentRedirectUrl}
+              target="_blank"
+              rel="noopener noreferrer"
               className="w-full flex items-center justify-center gap-2 rounded-xl border border-border bg-foreground text-background font-medium py-3 px-6 hover:bg-foreground/90 transition-colors"
             >
               <ExternalLink className="w-4 h-4" />
-              Open VaultScope MFA Dashboard
+              Open the 2FA setup page
             </a>
             <button
               type="button"
               onClick={() => setMfaEnrollmentRedirectUrl(null)}
-              className="text-xs text-muted-foreground hover:text-foreground transition-colors mt-1 cursor-pointer"
+              className="w-full rounded-xl border border-border py-2.5 text-sm font-medium hover:bg-foreground/5 transition-colors cursor-pointer"
             >
-              Back to Sign in
+              I've set up 2FA, sign in
             </button>
+            <p className="text-xs text-muted-foreground text-center">Stuck? Ask an owner in the staff channel; they can check your account.</p>
           </div>
         ) : (
         <form onSubmit={handleLogin} className="w-full flex flex-col gap-3.5">

@@ -80,7 +80,7 @@ describe('Login', () => {
     });
   });
 
-  it('redirects staff members without 2FA to the VaultScope MFA dashboard', async () => {
+  it('explains 2FA setup to staff without 2FA instead of redirecting them away', async () => {
     const enrollErr: any = new Error('2FA required');
     enrollErr.mfaEnrollmentRequired = true;
     enrollErr.redirectUrl = 'https://vaultscope.de/dashboard/profile/mfa';
@@ -97,11 +97,29 @@ describe('Login', () => {
     fireEvent.change(screen.getByPlaceholderText('Password'), { target: { value: 'password123' } });
     fireEvent.click(screen.getByRole('button', { name: /Sign in/i }));
 
-    await waitFor(() => {
-      expect(assignMock).toHaveBeenCalledWith('https://vaultscope.de/dashboard/profile/mfa');
-      expect(screen.getByText('2FA Setup Required')).toBeDefined();
-      const link = screen.getByRole('link', { name: /Open VaultScope MFA Dashboard/i });
-      expect(link.getAttribute('href')).toBe('https://vaultscope.de/dashboard/profile/mfa');
-    });
+    expect(await screen.findByText('2FA Setup Required')).toBeDefined();
+    expect(assignMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('list', { name: 'How to set up 2FA' }).querySelectorAll('li').length).toBe(4);
+    const link = screen.getByRole('link', { name: /Open the 2FA setup page/i });
+    expect(link.getAttribute('href')).toBe('https://vaultscope.de/dashboard/profile/mfa?from=camos');
+    expect(link.getAttribute('target')).toBe('_blank');
+
+    // Back to sign-in keeps the email, clears the password.
+    fireEvent.click(screen.getByRole('button', { name: /I've set up 2FA/i }));
+    expect((screen.getByPlaceholderText('Email address') as HTMLInputElement).value).toBe('no2fa@vaultscope.de');
+    expect((screen.getByPlaceholderText('Password') as HTMLInputElement).value).toBe('');
+  });
+
+  it('never links anywhere but the vaultscope.de 2FA page', async () => {
+    const enrollErr: any = new Error('2FA required');
+    enrollErr.mfaEnrollmentRequired = true;
+    enrollErr.redirectUrl = 'https://evil.example/dashboard/profile/mfa';
+    mockLogin.mockRejectedValueOnce(enrollErr);
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    fireEvent.change(screen.getByPlaceholderText('Email address'), { target: { value: 'a@vaultscope.de' } });
+    fireEvent.change(screen.getByPlaceholderText('Password'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByRole('button', { name: /Sign in/i }));
+    const link = await screen.findByRole('link', { name: /Open the 2FA setup page/i });
+    expect(link.getAttribute('href')).toBe('https://vaultscope.de/dashboard/profile/mfa?from=camos');
   });
 });
