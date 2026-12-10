@@ -1008,6 +1008,49 @@ function ProductsInsights() {
 // ==========================================
 
 /** Providers whose presets come from the synced catalog (Admin > Providers). */
+/** Provisioning connectors, by the value stored on the product. */
+const PROVIDER_OPTIONS: [string, string][] = [
+  ['ocd_engine', 'OCD Engine (OCD apps & game servers)'],
+  ['hetzner_cloud', 'Hetzner Cloud (VPS)'],
+  ['sftpgo', 'SFTPGo (Cloud Storage)'],
+  ['reliablesite', 'ReliableSite (Dedicated)'],
+  ['hetzner_robot', 'Hetzner Robot (Dedicated)'],
+  ['ovh', 'OVH BareMetal'],
+  ['pterodactyl', 'Pterodactyl'],
+  ['proxmox', 'Proxmox VE'],
+  ['Custom', 'Custom / Manual'],
+];
+
+/** Storefront categories, by the value stored on the product. */
+const CATEGORY_OPTIONS: [string, string][] = [
+  ['odp', 'One-Click Deploy (OCD)'],
+  ['gameserver', 'Game Servers'],
+  ['dedicated', 'Dedicated Servers'],
+  ['Storage', 'Storage / SFTP'],
+  ['VPS', 'VPS'],
+];
+
+/** Options plus the current value when it isn't a known one, so a select never shows (or saves) a different value. */
+function ProviderOptions({ current }: { current: string }) {
+  const known = PROVIDER_OPTIONS.some(([v]) => v === current);
+  return (
+    <>
+      {!known && current && <option value={current}>{current}</option>}
+      {PROVIDER_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+    </>
+  );
+}
+
+function CategoryOptions({ current }: { current: string }) {
+  const known = CATEGORY_OPTIONS.some(([v]) => v === current);
+  return (
+    <>
+      {!known && current && <option value={current}>{current}</option>}
+      {CATEGORY_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+    </>
+  );
+}
+
 const LIVE_PRESET_PROVIDERS = ['hetzner_cloud', 'hetzner_robot', 'reliablesite'];
 
 function toPlanPreset(p: ProviderPreset): PlanPreset {
@@ -1245,14 +1288,7 @@ function ProductsNew() {
                     onChange={e => handleProviderChange(e.target.value)}
                     className="w-full rounded-xl border border-border bg-background p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50"
                   >
-                    <option value="hetzner_cloud">Hetzner Cloud (VPS)</option>
-                    <option value="sftpgo">SFTPGo (Cloud Storage)</option>
-                    <option value="reliablesite">ReliableSite (Dedicated)</option>
-                    <option value="hetzner_robot">Hetzner Robot (Dedicated)</option>
-                    <option value="ovh">OVH BareMetal</option>
-                    <option value="pterodactyl">Pterodactyl</option>
-                    <option value="proxmox">Proxmox VE</option>
-                    <option value="Custom">Custom / Manual</option>
+                    <ProviderOptions current={newPlan.provider} />
                   </select>
                 </div>
                 <div>
@@ -1268,10 +1304,7 @@ function ProductsNew() {
                     onChange={e => setNewPlan({ ...newPlan, category: e.target.value })}
                     className="w-full rounded-xl border border-border bg-background p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50"
                   >
-                    <option value="VPS">VPS</option>
-                    <option value="Storage">Storage / SFTP</option>
-                    <option value="Dedicated Servers">Dedicated Servers</option>
-                    <option value="One Click Deploy">One Click Deploy</option>
+                    <CategoryOptions current={newPlan.category} />
                   </select>
                 </div>
               </div>
@@ -1916,14 +1949,7 @@ function ProductsList() {
                     onChange={e => setEditPlan({ ...editPlan, provider: e.target.value })}
                     className="w-full rounded-xl border border-border bg-background p-2 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50"
                   >
-                    <option value="hetzner_cloud">Hetzner Cloud (VPS)</option>
-                    <option value="sftpgo">SFTPGo (Cloud Storage)</option>
-                    <option value="reliablesite">ReliableSite (Dedicated)</option>
-                    <option value="hetzner_robot">Hetzner Robot (Dedicated)</option>
-                    <option value="ovh">OVH BareMetal</option>
-                    <option value="pterodactyl">Pterodactyl</option>
-                    <option value="proxmox">Proxmox VE</option>
-                    <option value="Custom">Custom / Manual</option>
+                    <ProviderOptions current={editPlan.provider} />
                   </select>
                 </div>
                 <div>
@@ -1933,10 +1959,7 @@ function ProductsList() {
                     onChange={e => setEditPlan({ ...editPlan, category: e.target.value })}
                     className="w-full rounded-xl border border-border bg-background p-2 text-sm focus:outline-none focus:ring-2 focus:ring-foreground/15 focus:border-foreground/50"
                   >
-                    <option value="VPS">VPS</option>
-                    <option value="Storage">Storage / SFTP</option>
-                    <option value="Dedicated Servers">Dedicated Servers</option>
-                    <option value="One Click Deploy">One Click Deploy</option>
+                    <CategoryOptions current={editPlan.category} />
                   </select>
                 </div>
               </div>
