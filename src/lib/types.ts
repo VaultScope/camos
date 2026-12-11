@@ -151,6 +151,35 @@ export interface Coupon {
   status: 'active' | 'exhausted' | 'expired' | 'disabled';
   created_at: string;
   updated_at: string;
+  description?: string | null;
+  starts_at?: string | null;
+  /** Empty = all products. */
+  product_ids?: string[];
+  /** Empty = all categories. */
+  categories?: string[];
+  per_customer_limit?: number | null;
+  first_order_only?: boolean;
+  min_order_net?: string | null;
+  /** once = first payment, repeating = first duration_cycles payments, forever = every payment. */
+  duration?: 'once' | 'repeating' | 'forever';
+  duration_cycles?: number | null;
+  /** Uses held right now by customers who are paying. */
+  reserved_count?: number;
+  discount_given_net?: string;
+}
+
+export interface CouponRedemption {
+  id: string;
+  customer_id: string;
+  customer_email: string | null;
+  product_name: string | null;
+  service_id: string | null;
+  invoice_id: string | null;
+  kind: 'order' | 'renewal';
+  status: 'reserved' | 'applied' | 'released';
+  discount_net: string;
+  created_at: string;
+  applied_at: string | null;
 }
 
 export interface TaxRate {
