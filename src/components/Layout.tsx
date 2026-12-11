@@ -18,6 +18,7 @@ import {
   Bell,
   History,
   BarChart3,
+  TrendingUp,
   Settings,
   Shield,
   Search,
@@ -275,6 +276,7 @@ export function Sidebar() {
         { name: 'Dashboard', path: '/', icon: Activity },
         { name: 'Notifications', path: '/notifications', icon: Bell, permission: 'notifications.view' },
         { name: 'Reports', path: '/reports', icon: BarChart3, permission: 'reports.view' },
+        { name: 'Analytics', path: '/analytics', icon: TrendingUp, permission: 'analytics.view' },
       ],
     },
     {

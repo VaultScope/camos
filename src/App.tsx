@@ -28,6 +28,7 @@ const ActivityLog = lazy(routeLoaders.activity);
 const Notifications = lazy(routeLoaders.notifications);
 const Settings = lazy(routeLoaders.settings);
 const Reports = lazy(routeLoaders.reports);
+const Analytics = lazy(routeLoaders.analytics);
 const EmailTemplates = lazy(routeLoaders.emailTemplates);
 const InternalTools = lazy(routeLoaders.internalTools);
 const Providers = lazy(routeLoaders.providers);
@@ -110,6 +111,7 @@ export default function App() {
                               <Route path="/notifications" element={<Notifications />} />
                               <Route path="/settings/:section?" element={<Settings />} />
                               <Route path="/reports" element={<Reports />} />
+                              <Route path="/analytics" element={<Analytics />} />
                               <Route path="/email-templates" element={<EmailTemplates />} />
                               <Route path="/internal-tools" element={<InternalTools />} />
                               <Route path="/providers" element={<Providers />} />

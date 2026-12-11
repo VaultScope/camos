@@ -638,7 +638,7 @@ function StaffRbac() {
     Products: ['products.view', 'products.manage', 'products.create', 'products.edit', 'products.delete', 'forms.manage'],
     Tickets: ['tickets.view', 'tickets.manage', 'tickets.create', 'tickets.reply', 'departments.manage'],
     Blog: ['blog.view', 'blog.manage', 'blog.create', 'blog.edit', 'blog.delete'],
-    System: ['settings.manage', 'templates.manage', 'mail.manage', 'email_logs.view', 'email_logs.manage', 'activity.view', 'reports.view', 'notifications.view', 'notifications.manage', 'internal_tools.view', 'internal_tools.manage', 'webhooks.view', 'webhooks.manage']
+    System: ['settings.manage', 'templates.manage', 'mail.manage', 'email_logs.view', 'email_logs.manage', 'activity.view', 'reports.view', 'analytics.view', 'notifications.view', 'notifications.manage', 'internal_tools.view', 'internal_tools.manage', 'webhooks.view', 'webhooks.manage']
   };
 
   const ROLE_TEMPLATES: Record<string, string[]> = {

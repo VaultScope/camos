@@ -57,6 +57,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
       // Pages
       { id: 'dash', name: 'Dashboard', description: 'Real-time telemetry, MRR & node health', category: 'Pages', path: '/', icon: Activity, keywords: ['overview', 'mrr', 'stats'], shortcut: 'G D' },
       { id: 'notif', name: 'Notifications', description: 'System alerts and events', category: 'Pages', path: '/notifications', icon: Bell, permission: 'notifications.view' },
+      { id: 'analytics', name: 'Analytics', description: 'Visits, campaigns (utm_source), conversions, products, customers, partners', category: 'Pages', path: '/analytics', icon: BarChart3, keywords: ['utm', 'traffic', 'campaign', 'conversion', 'marketing', 'partners'], permission: 'analytics.view' },
       { id: 'reports', name: 'Reports & Revenue', description: 'Financial metrics & growth analysis', category: 'Pages', path: '/reports', icon: BarChart3, keywords: ['finance', 'revenue', 'analytics'], permission: 'reports.view' },
       { id: 'customers', name: 'Customer Accounts', description: 'Client profiles, emails, impersonation & services', category: 'Pages', path: '/customers', icon: Users, keywords: ['users', 'clients', 'impersonate'], permission: 'customers.view', shortcut: 'G C' },
       { id: 'tickets', name: 'Support Tickets', description: 'Customer tickets & helpdesk', category: 'Pages', path: '/tickets', icon: LifeBuoy, keywords: ['support', 'messages', 'help'], permission: 'tickets.view', shortcut: 'G T' },

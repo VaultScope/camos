@@ -20,6 +20,7 @@ export const routeLoaders = {
   notifications: () => import('../pages/Notifications'),
   settings: () => import('../pages/Settings'),
   reports: () => import('../pages/Reports'),
+  analytics: () => import('../pages/Analytics'),
   emailTemplates: () => import('../pages/EmailTemplates'),
   internalTools: () => import('../pages/InternalTools'),
   providers: () => import('../pages/Providers'),
@@ -49,6 +50,7 @@ function resolveLoaderKey(path: string): keyof typeof routeLoaders | null {
   if (path.startsWith('/notifications')) return 'notifications';
   if (path.startsWith('/settings')) return 'settings';
   if (path.startsWith('/reports')) return 'reports';
+  if (path.startsWith('/analytics')) return 'analytics';
   if (path.startsWith('/email-templates')) return 'emailTemplates';
   if (path.startsWith('/internal-tools')) return 'internalTools';
   if (path.startsWith('/providers')) return 'providers';

@@ -50,6 +50,8 @@ export function permissionSatisfies(heldPermissions: string[], requiredPerm: str
   }
 
   switch (requiredPerm) {
+    case 'analytics.view':
+      return has('reports.view');
     case 'billing.view':
       return has('billing.manage') || has('invoices.manage') || has('reports.view');
     case 'invoices.view':
